@@ -5,6 +5,7 @@ import { Link as RouterLink } from "react-router-dom";
 import Logo from "../ui/Logo";
 import { SOCIAL_LINKS} from "../../utils/constants";
 import { CATEGORIES } from "../../utils/categories";
+import { STORE_WHATSAPP } from "../../utils/phone";
 import logoVilanova2 from "../../assets/logo_vilanova2.svg";
 import { LiaLaptopCodeSolid, LiaWhatsapp, LiaFacebookF, LiaInstagram  } from "react-icons/lia";
 
@@ -27,7 +28,7 @@ const Footer = () => {
             {[
               { href: SOCIAL_LINKS.instagram, Icon: LiaInstagram },
               { href: SOCIAL_LINKS.facebook,  Icon: LiaFacebookF  },
-              { href: `https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER}`, Icon: LiaWhatsapp },
+              { href: `https://wa.me/${STORE_WHATSAPP}`, Icon: LiaWhatsapp },
             ].map(({ href, Icon }) => (
               <Link key={href} href={href} isExternal>
                 <Flex
