@@ -1,27 +1,42 @@
+import { useState } from "react";
 import { Box, Button, VStack, Text, HStack } from "@chakra-ui/react";
 import { MessageCircle } from "lucide-react";
+import toast from "react-hot-toast";
+import { chooseTransfer } from "../../services/api";
 import { TRANSFER_DISCOUNT } from "../../utils/constants";
 import { formatPrice } from "../../utils/formatters";
 import { STORE_WHATSAPP } from "../../utils/phone";
 import { buildWhatsAppMessage } from "../../utils/whatsappMessage";
 
-const WhatsAppTransfer = ({ orderData, disabled }) => {
+const WhatsAppTransfer = ({ orderData, disabled, onConfirmed }) => {
+  const [saving, setSaving] = useState(false);
   const shippingCost  = orderData?.shippingCost || 0;
   const subtotal      = orderData?.subtotal || 0;
   const discount      = subtotal - Math.round(subtotal * (1 - TRANSFER_DISCOUNT));
   const transferTotal = subtotal ? subtotal - discount + shippingCost : 0;
 
-  const handleClick = () => {
+  const handleClick = async () => {
     if (disabled || !orderData) return;
 
-    const items = orderData.items
-      .filter((i) => i.productId !== "shipping")
-      .map((i) => ({
-        product: { name: i.name, salePrice: i.price, price: i.price },
-        size: i.size || "-",
-        color: i.color || null,
-        quantity: i.quantity,
-      }));
+    // Se abre antes de esperar al servidor: si no, el navegador bloquea la ventana
+    const chat = window.open("", "_blank");
+    setSaving(true);
+    try {
+      await chooseTransfer(orderData);
+    } catch (err) {
+      chat?.close();
+      toast.error(err.message);
+      return;
+    } finally {
+      setSaving(false);
+    }
+
+    const items = orderData.items.map((i) => ({
+      product: { name: i.name, salePrice: i.price, price: i.price },
+      size: i.size || "-",
+      color: i.color || null,
+      quantity: i.quantity,
+    }));
 
     const shippingInfo = orderData.payer?.shippingMethod ? {
       method: orderData.payer.shippingMethod,
@@ -33,7 +48,10 @@ const WhatsAppTransfer = ({ orderData, disabled }) => {
       orderId: orderData.orderId,
       discount,
     });
-    window.open(`https://wa.me/${STORE_WHATSAPP}?text=${msg}`, "_blank");
+    const url = `https://wa.me/${STORE_WHATSAPP}?text=${msg}`;
+    if (chat) chat.location.href = url;
+    else window.location.href = url;
+    onConfirmed?.();
   };
 
   return (
@@ -66,6 +84,7 @@ const WhatsAppTransfer = ({ orderData, disabled }) => {
           leftIcon={<MessageCircle size={18} />}
           onClick={handleClick}
           isDisabled={disabled}
+          isLoading={saving}
         >
           Coordinar por WhatsApp
         </Button>

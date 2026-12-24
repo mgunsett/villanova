@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useReducer, useCallback } from "r
 import toast from "react-hot-toast";
 import { getSizeStock, getVariantStock, hasExplicitColorStock } from "../utils/inventory";
 import { getProductById } from "../services/firebase/products";
+import { withOwnReservation } from "../utils/lastOrder";
+import { getProductPrice } from "../utils/products";
 
 const CartContext = createContext(null);
 
@@ -44,8 +46,6 @@ const syncItems = (items, freshProducts) => items.reduce((kept, item) => {
   const quantity = Math.min(item.quantity, getAvailableQuantity(kept, product, item.size, item.color, item.key));
   return quantity > 0 ? [...kept, { ...item, product, quantity }] : kept;
 }, []);
-
-const getPrice = (product) => product.salePrice || product.price;
 
 const cartReducer = (state, action) => {
   switch (action.type) {
@@ -137,34 +137,37 @@ export const CartProvider = ({ children }) => {
     }
   }, [state.items]);
 
-  // El carrito guardado puede tener precios o stock viejos: se revisa una vez al abrir la tienda
-  useEffect(() => {
-    // Al volver de un pago, la página de resultado vacía el carrito
-    if (/^\/pago-(exitoso|pendiente)/.test(window.location.pathname)) return;
-
+  /* Vuelve a leer precio y stock de los productos del carrito */
+  const refreshCart = useCallback(async () => {
     const stored = loadStoredItems();
     if (!stored.length) return;
 
-    let cancelled = false;
     const ids = [...new Set(stored.map((i) => i.product.id))];
+    const results = await Promise.allSettled(ids.map((id) => getProductById(id)));
+    const fresh = Object.fromEntries(
+      ids.flatMap((id, i) => (
+        results[i].status === "fulfilled" ? [[id, withOwnReservation(results[i].value)]] : []
+      ))
+    );
+    dispatch({ type: "SYNC_PRODUCTS", payload: fresh });
 
-    Promise.allSettled(ids.map((id) => getProductById(id))).then((results) => {
-      if (cancelled) return;
-      const fresh = Object.fromEntries(
-        ids.flatMap((id, i) => (results[i].status === "fulfilled" ? [[id, results[i].value]] : []))
-      );
-      dispatch({ type: "SYNC_PRODUCTS", payload: fresh });
-
-      const synced = syncItems(stored, fresh);
-      const changed = stored.some((item) => {
-        const next = synced.find((i) => i.key === item.key);
-        return !next || next.quantity !== item.quantity || getPrice(next.product) !== getPrice(item.product);
-      });
-      if (changed) toast("Actualizamos tu carrito porque cambió el precio o el stock de un producto");
+    const synced = syncItems(stored, fresh);
+    const changed = stored.some((item) => {
+      const next = synced.find((i) => i.key === item.key);
+      return !next || next.quantity !== item.quantity
+        || getProductPrice(next.product) !== getProductPrice(item.product);
     });
-
-    return () => { cancelled = true; };
+    if (changed) {
+      toast("Actualizamos tu carrito porque cambió el precio o el stock de un producto", { id: "cart-changed" });
+    }
   }, []);
+
+  // El carrito guardado puede tener datos viejos: se revisa al abrir la tienda.
+  // Al volver de un pago no hace falta: la página de resultado lo vacía
+  useEffect(() => {
+    if (/^\/pago-(exitoso|pendiente)/.test(window.location.pathname)) return;
+    refreshCart();
+  }, [refreshCart]);
 
   const addItem = useCallback((product, size, color = null, quantity = 1) => {
     const available = getAvailableQuantity(state.items, product, size, color);
@@ -223,6 +226,7 @@ export const CartProvider = ({ children }) => {
         updateQuantity,
         getItemMaxQuantity,
         clearCart,
+        refreshCart,
         clearLastAdded,
       }}
     >

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Box, Button, Text, Spinner, VStack } from "@chakra-ui/react";
 import { initMercadoPago, Wallet } from "@mercadopago/sdk-react";
+import { createPreference } from "../../services/api";
 
 const MP_PUBLIC_KEY = import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY;
 
@@ -22,43 +23,24 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
   useEffect(() => {
     if (!orderData || disabled) return;
 
-    const createPreference = async () => {
+    let cancelled = false;
+
+    const loadPreference = async () => {
       setLoading(true);
       setError(null);
       try {
-        const apiUrl = import.meta.env.VITE_API_URL;
-        const res = await fetch(`${apiUrl}/create-preference`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderId: orderData.orderId,
-            items: orderData.items.map((i) => ({
-              title: `${i.name}${i.size ? ` - Talle ${i.size}` : ""}${i.color ? ` - Color ${i.color}` : ""}`,
-              unit_price: i.price,
-              quantity: i.quantity,
-              picture_url: i.image,
-            })),
-            payer: {
-              name: orderData.payer?.name,
-              surname: orderData.payer?.lastName,
-              email: orderData.payer?.email,
-              identification: { type: "DNI", number: orderData.payer?.dni },
-            },
-          }),
-        });
-
-        if (!res.ok) throw new Error("Error al crear preferencia");
-        const data = await res.json();
-        setPreferenceId(data.preferenceId || data.id);
+        const data = await createPreference(orderData);
+        if (!cancelled) setPreferenceId(data.preferenceId);
       } catch (err) {
         console.error("MercadoPago preference error:", err);
-        setError("No se pudo conectar con MercadoPago. Intentá de nuevo.");
+        if (!cancelled) setError(err.message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    createPreference();
+    loadPreference();
+    return () => { cancelled = true; };
   }, [orderData, disabled, attempt]);
 
   if (!MP_PUBLIC_KEY) return null;

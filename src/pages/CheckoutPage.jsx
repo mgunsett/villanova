@@ -10,14 +10,15 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { formatPrice } from "../utils/formatters";
 import { TRANSFER_DISCOUNT } from "../utils/constants";
-import { createOrder } from "../services/firebase/orders";
+import { createOrder } from "../services/api";
+import { getLastOrder, saveLastOrder, settleLastOrder } from "../utils/lastOrder";
 import CheckoutForm from "../components/checkout/CheckoutForm";
 import MercadoPagoButton from "../components/checkout/MercadoPagoButton";
 import WhatsAppTransfer from "../components/checkout/WhatsAppTransfer";
 import AuthModal from "../components/auth/AuthModal";
 
 const CheckoutPage = () => {
-  const { items, subtotal } = useCart();
+  const { items: cartItems, subtotal: cartSubtotal, clearCart, refreshCart } = useCart();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const ref = useRef(null);
@@ -35,9 +36,20 @@ const CheckoutPage = () => {
   };
 
   useEffect(() => {
-    if (items.length === 0) navigate("/carrito");
+    if (cartItems.length === 0) navigate("/carrito");
     gsap.fromTo(ref.current, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" });
   }, []);
+
+  // Con la orden creada, el resumen muestra lo que se reservó y no el carrito
+  const items = order
+    ? order.items.map((i) => ({ ...i, key: `${i.productId}-${i.size}-${i.color}`, product: { name: i.name, price: i.price } }))
+    : cartItems;
+  const subtotal = order?.subtotal ?? cartSubtotal;
+
+  const onTransferChosen = () => {
+    settleLastOrder();
+    clearCart();
+  };
 
   const onFormSubmit = async (data) => {
     if (items.length === 0) {
@@ -47,43 +59,24 @@ const CheckoutPage = () => {
 
     setCreating(true);
     try {
-      const orderItems = items.map((i) => ({
-        productId: i.product.id,
-        name: i.product.name,
-        image: i.product.images?.[0] || "",
-        size: i.size,
-        color: i.color || null,
-        quantity: i.quantity,
-        price: i.product.salePrice || i.product.price,
-      }));
-      const orderRef = await createOrder({
-        userId: user?.uid || null,
-        items: orderItems,
-        shipping: { ...data, cost: shippingCost },
-        totals: { subtotal, shippingCost, total: subtotal + shippingCost },
-        paymentMethod: "pending",
+      const created = await createOrder({
+        items: items.map((i) => ({
+          productId: i.product.id,
+          size: i.size,
+          color: i.color || null,
+          quantity: i.quantity,
+        })),
+        customer: data,
+        expectedTotal: subtotal + shippingCost,
+        previous: getLastOrder(),
       });
-      setOrder({
-        orderId: orderRef.id,
-        items: [
-          ...orderItems,
-          ...(shippingCost > 0 ? [{
-            productId: "shipping",
-            name: shippingCost === 3000 ? "Envío cercano" : "Envío a domicilio",
-            image: "",
-            size: null,
-            color: null,
-            quantity: 1,
-            price: shippingCost,
-          }] : []),
-        ],
-        payer: data,
-        subtotal,
-        shippingCost,
-      });
-    } catch (e) {
-      console.error(e);
-      toast.error("No pudimos registrar tu pedido. Intentá de nuevo o escribinos por WhatsApp.");
+      saveLastOrder(created);
+      setOrder({ ...created, ...created.totals, payer: data });
+    } catch (err) {
+      console.error(err);
+      toast.error(err.message);
+      // Trae el precio y el stock vigentes para que el cliente vea qué cambió
+      if (["OUT_OF_STOCK", "PRICE_CHANGED"].includes(err.code)) refreshCart();
     } finally {
       setCreating(false);
     }
@@ -193,7 +186,7 @@ const CheckoutPage = () => {
                     <Divider borderColor="rgba(160,120,90,0.2)" />
                   </HStack>
 
-                  <WhatsAppTransfer orderData={order} disabled={!orderReady} />
+                  <WhatsAppTransfer orderData={order} disabled={!orderReady} onConfirmed={onTransferChosen} />
                 </VStack>
               )}
             </VStack>
