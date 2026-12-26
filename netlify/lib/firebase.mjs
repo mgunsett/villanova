@@ -1,6 +1,6 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { initializeFirestore } from "firebase-admin/firestore";
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 
 const ADMIN_ROLES = ["admin", "Propietario"];
 
@@ -21,13 +21,40 @@ export const getDb = () => {
   return db;
 };
 
+/* Los tokens se verifican con jose porque firebase-admin/auth no carga en las funciones
+   de Netlify (jwks-rsa hace require() de un módulo ESM) */
+const googleKeys = createRemoteJWKSet(
+  new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
+);
+
+export const verifyIdToken = async (token, projectId, keys = googleKeys) => {
+  const { payload } = await jwtVerify(token, keys, {
+    algorithms: ["RS256"],
+    issuer: `https://securetoken.google.com/${projectId}`,
+    audience: projectId,
+    requiredClaims: ["sub", "exp", "iat"],
+  });
+  if (!payload.sub) throw new Error("Token sin usuario");
+  return payload.sub;
+};
+
 /* Devuelve el uid de quien llama, o null si no inició sesión o el token no es válido */
 export const getUserId = async (req) => {
   const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
   if (!token) return null;
+
+  // Los tokens del emulador no vienen firmados
+  const emulated = process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.FIRESTORE_EMULATOR_HOST;
+  if (emulated) return decodeJwt(token).sub || null;
+
+  const projectId = readServiceAccount().project_id;
   try {
-    return (await getAuth(getApp()).verifyIdToken(token)).uid;
-  } catch {
+    return await verifyIdToken(token, projectId);
+  } catch (error) {
+    // Si no se pudieron traer las claves de Google no es culpa del token
+    if (!error.code?.startsWith("ERR_J") || error.code === "ERR_JWKS_TIMEOUT") {
+      console.error("No se pudo verificar la sesión", error);
+    }
     return null;
   }
 };
