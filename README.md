@@ -34,9 +34,13 @@ Se cargan en Project configuration > Environment variables. Las tres primeras so
 | Variable | De dónde sale |
 | --- | --- |
 | `MP_ACCESS_TOKEN` | Mercado Pago > Tus integraciones > Credenciales |
-| `MP_WEBHOOK_SECRET` | Mercado Pago > Tus integraciones > Webhooks > Clave secreta |
+| `MP_WEBHOOK_SECRET` | Mercado Pago > Tus integraciones > Webhooks. La clave se genera al guardar la configuración |
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase > Configuración del proyecto > Cuentas de servicio. El JSON completo o en base64 |
 | `VITE_MERCADOPAGO_PUBLIC_KEY` | Mercado Pago > Tus integraciones > Credenciales |
+
+Los cambios en estas variables se aplican recién en el siguiente deploy.
+
+En Webhooks > Configurar notificaciones va la URL del sitio terminada en `/api/mercadopago/webhook`, con el evento **Pagos**. El modo de pruebas usa la URL de la vista previa y el productivo la del sitio publicado.
 
 ### Reglas de Firestore
 
