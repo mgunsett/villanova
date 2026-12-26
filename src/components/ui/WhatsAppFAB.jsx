@@ -1,6 +1,7 @@
 import { Box, Tooltip, useBreakpointValue } from "@chakra-ui/react";
 import { keyframes } from "@emotion/react";
 import { MessageCircle } from "lucide-react";
+import { STORE_WHATSAPP } from "../../utils/phone";
 
 const fabEntrance = keyframes`
   from {
@@ -14,7 +15,6 @@ const fabEntrance = keyframes`
 `;
 
 const WhatsAppFAB = () => {
-  const phone = import.meta.env.VITE_WHATSAPP_NUMBER || "";
   const tooltipPlacement = useBreakpointValue({ base: "top", md: "right" }) || "right";
 
   return (
@@ -28,7 +28,7 @@ const WhatsAppFAB = () => {
     >
       <Box
         as="a"
-        href={`https://wa.me/${phone}`}
+        href={`https://wa.me/${STORE_WHATSAPP}`}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chateá con nosotros"

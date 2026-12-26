@@ -12,10 +12,14 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../services/firebase/config";
-import { updateOrderStatus } from "../../services/firebase/orders";
+import { updateOrderStatus } from "../../services/api";
 import { ORDER_STATUS } from "../../utils/constants";
 import { formatPrice, formatDate } from "../../utils/formatters";
+import { getOrderTotal } from "../../utils/orders";
+import { toWhatsAppNumber } from "../../utils/phone";
 import toast from "react-hot-toast";
+
+const PAYMENT_METHODS = { transfer: "Transferencia", mercadopago: "MercadoPago" };
 
 const InfoRow = ({ label, value }) => (
   <Flex justify="space-between" py={2} borderBottom="1px solid" borderColor="brand.sand" _last={{ borderBottom: "none" }}>
@@ -51,7 +55,7 @@ const OrderDetail = () => {
       await updateOrderStatus(orderId, newStatus);
       setOrder((prev) => ({ ...prev, status: newStatus }));
       toast.success("Estado actualizado");
-    } catch { toast.error("Error actualizando estado"); }
+    } catch (err) { toast.error(err.message); }
     finally { setUpdating(false); }
   };
 
@@ -75,7 +79,8 @@ const OrderDetail = () => {
     ? `${order.shipping.address || ""}, ${order.shipping.city || ""}, ${order.shipping.province || ""}`.trim().replace(/^,\s*/, "")
     : "—");
 
-  const waNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
+  const subtotal = order.subtotal ?? order.totals?.subtotal;
+  const waNumber = toWhatsAppNumber(order.customerPhone || order.shipping?.phone);
   const waMsg    = encodeURIComponent(`Hola! Te contacto por la orden #${order.id.slice(0, 8).toUpperCase()}`);
 
   return (
@@ -166,15 +171,16 @@ const OrderDetail = () => {
 
             <Divider borderColor="brand.sand" />
 
-            <InfoRow label="Método de pago" value={order.paymentMethod === "transfer" ? "Transferencia" : "MercadoPago"} />
+            <InfoRow label="Método de pago" value={PAYMENT_METHODS[order.paymentMethod] || "Sin elegir"} />
             {order.mpPaymentId && <InfoRow label="ID Pago MP" value={order.mpPaymentId} />}
+            {order.reviewReason && <InfoRow label="Revisar" value={order.reviewReason} />}
 
             <Divider borderColor="brand.sand" />
 
-            {order.subtotal != null && order.subtotal !== order.total && (
+            {subtotal != null && subtotal !== getOrderTotal(order) && (
               <Flex justify="space-between">
                 <Text fontFamily="body" fontSize="sm" color="brand.muted">Subtotal</Text>
-                <Text fontFamily="body" fontSize="sm" color="brand.dark">{formatPrice(order.subtotal)}</Text>
+                <Text fontFamily="body" fontSize="sm" color="brand.dark">{formatPrice(subtotal)}</Text>
               </Flex>
             )}
             {order.discount > 0 && (

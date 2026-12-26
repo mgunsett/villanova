@@ -11,7 +11,8 @@ import {
 } from "@chakra-ui/react";
 import { Search, Eye, ShoppingCart, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { getOrders, updateOrderStatus } from "../../services/firebase/orders";
+import { getOrders } from "../../services/firebase/orders";
+import { updateOrderStatus } from "../../services/api";
 import { ORDER_STATUS } from "../../utils/constants";
 import { formatPrice, formatDate } from "../../utils/formatters";
 import toast from "react-hot-toast";
@@ -46,6 +47,12 @@ const OrderDetailPanel = ({ order, onStatusChange, updating }) => {
           <Text fontFamily="body" fontSize="xs" color="brand.muted">{formatDate(order.createdAt)}</Text>
         </HStack>
       </Box>
+
+      {order.reviewReason && (
+        <Text fontFamily="body" fontSize="xs" color="brand.error" fontWeight={600}>
+          Revisar: {order.reviewReason}
+        </Text>
+      )}
 
       {/* Cambio de estado */}
       <Box>
@@ -189,7 +196,7 @@ const OrderList = () => {
       setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: newStatus } : o));
       setSelected((prev) => prev?.id === orderId ? { ...prev, status: newStatus } : prev);
       toast.success("Estado actualizado");
-    } catch { toast.error("Error actualizando estado"); }
+    } catch (err) { toast.error(err.message); }
     finally { setUpdating(false); }
   };
 

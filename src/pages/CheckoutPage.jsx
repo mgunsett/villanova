@@ -5,27 +5,28 @@ import {
 } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { gsap } from "gsap";
+import toast from "react-hot-toast";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { formatPrice } from "../utils/formatters";
 import { TRANSFER_DISCOUNT } from "../utils/constants";
-import { createOrder } from "../services/firebase/orders";
+import { createOrder } from "../services/api";
+import { getLastOrder, saveLastOrder, settleLastOrder } from "../utils/lastOrder";
 import CheckoutForm from "../components/checkout/CheckoutForm";
 import MercadoPagoButton from "../components/checkout/MercadoPagoButton";
 import WhatsAppTransfer from "../components/checkout/WhatsAppTransfer";
 import AuthModal from "../components/auth/AuthModal";
 
 const CheckoutPage = () => {
-  const { items, subtotal, clearCart } = useCart();
+  const { items: cartItems, subtotal: cartSubtotal, clearCart, refreshCart } = useCart();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const ref = useRef(null);
   const authModal = useDisclosure();
 
-  const [orderId, setOrderId]         = useState(null);
   const [creating, setCreating]       = useState(false);
-  const [formData, setFormData]       = useState(null);
-  const [orderReady, setOrderReady]   = useState(false);
+  // Copia de la orden confirmada: no cambia aunque cambie el carrito
+  const [order, setOrder]             = useState(null);
   const [shippingCost, setShippingCost]     = useState(0);
   const [shippingMethod, setShippingMethod] = useState("local");
 
@@ -35,64 +36,54 @@ const CheckoutPage = () => {
   };
 
   useEffect(() => {
-    if (items.length === 0) navigate("/carrito");
+    if (cartItems.length === 0) navigate("/carrito");
     gsap.fromTo(ref.current, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" });
   }, []);
 
+  // Con la orden creada, el resumen muestra lo que se reservó y no el carrito
+  const items = order
+    ? order.items.map((i) => ({ ...i, key: `${i.productId}-${i.size}-${i.color}`, product: { name: i.name, price: i.price } }))
+    : cartItems;
+  const subtotal = order?.subtotal ?? cartSubtotal;
+
+  const onTransferChosen = () => {
+    settleLastOrder();
+    clearCart();
+  };
+
   const onFormSubmit = async (data) => {
-    setFormData(data);
+    if (items.length === 0) {
+      toast.error("Tu carrito está vacío");
+      return;
+    }
+
     setCreating(true);
     try {
-      const orderRef = await createOrder({
-        userId: user?.uid || null,
+      const created = await createOrder({
         items: items.map((i) => ({
           productId: i.product.id,
-          name: i.product.name,
-          image: i.product.images?.[0] || "",
           size: i.size,
           color: i.color || null,
           quantity: i.quantity,
-          price: i.product.salePrice || i.product.price,
         })),
-        shipping: { ...data, cost: shippingCost },
-        totals: { subtotal, shippingCost, total: subtotal + shippingCost },
-        paymentMethod: "pending",
+        customer: data,
+        expectedTotal: subtotal + shippingCost,
+        previous: getLastOrder(),
       });
-      setOrderId(orderRef.id);
-      setOrderReady(true);
-    } catch (e) {
-      console.error(e);
+      saveLastOrder(created);
+      setOrder({ ...created, ...created.totals, payer: data });
+    } catch (err) {
+      console.error(err);
+      toast.error(err.message);
+      // Trae el precio y el stock vigentes para que el cliente vea qué cambió
+      if (["OUT_OF_STOCK", "PRICE_CHANGED"].includes(err.code)) refreshCart();
     } finally {
       setCreating(false);
     }
   };
 
-  const mpOrderData = orderReady ? {
-    orderId,
-    items: [
-      ...items.map((i) => ({
-        productId: i.product.id,
-        name: i.product.name,
-        image: i.product.images?.[0] || "",
-        size: i.size,
-        color: i.color || null,
-        quantity: i.quantity,
-        price: i.product.salePrice || i.product.price,
-      })),
-      ...(shippingCost > 0 ? [{
-        productId: "shipping",
-        name: shippingCost === 3000 ? "Envío cercano" : "Envío a domicilio",
-        image: "",
-        size: null,
-        color: null,
-        quantity: 1,
-        price: shippingCost,
-      }] : []),
-    ],
-    payer: formData,
-    subtotal,
-    shippingCost,
-  } : null;
+  const orderReady = !!order;
+  const formData = order?.payer;
 
   return (
     <Box ref={ref} py={{ base: 8, md: 16 }} px={{ base: 4, md: 8, lg: 16 }} minH="80vh">
@@ -185,7 +176,7 @@ const CheckoutPage = () => {
                     Elegí cómo pagar
                   </Text>
 
-                  <MercadoPagoButton orderData={mpOrderData} disabled={!orderReady} />
+                  <MercadoPagoButton orderData={order} disabled={!orderReady} />
 
                   <HStack>
                     <Divider borderColor="rgba(160,120,90,0.2)" />
@@ -195,7 +186,7 @@ const CheckoutPage = () => {
                     <Divider borderColor="rgba(160,120,90,0.2)" />
                   </HStack>
 
-                  <WhatsAppTransfer orderData={{ ...mpOrderData, subtotal }} disabled={!orderReady} />
+                  <WhatsAppTransfer orderData={order} disabled={!orderReady} onConfirmed={onTransferChosen} />
                 </VStack>
               )}
             </VStack>

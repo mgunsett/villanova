@@ -3,13 +3,8 @@ import {
   query, where, orderBy, limit, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "./config";
-import {
-  buildInventoryPayload,
-  getSizeTotalsFromVariantStock,
-  normalizeColorList,
-  normalizeSizeTotals,
-  normalizeVariantStock,
-} from "../../utils/inventory";
+import { buildInventoryPayload, normalizeVariantStock } from "../../utils/inventory";
+import { normalizeProduct } from "../../utils/products";
 
 const PRODUCTS_COL = "products";
 
@@ -25,47 +20,6 @@ const getCreatedAtValue = (value) => {
 const sortProductsByCreatedAtDesc = (products) => (
   [...products].sort((a, b) => getCreatedAtValue(b.createdAt) - getCreatedAtValue(a.createdAt))
 );
-
-/* Normaliza un documento de Firestore para que siempre tenga la forma esperada */
-const normalizeProduct = (raw) => ({
-  ...raw,
-  name:        raw.name        || "Sin nombre",
-  price:       Number(raw.price) || 0,
-  salePrice:   raw.salePrice != null ? Number(raw.salePrice) : null,
-  category:    raw.category    || "",
-  description: raw.description || "",
-  images:      Array.isArray(raw.images) ? raw.images : raw.image ? [raw.image] : [],
-  colors:      normalizeColorList(
-                 Array.isArray(raw.colors)
-                   ? raw.colors
-                   : typeof raw.color === "string" && raw.color.trim()
-                     ? [raw.color.trim()]
-                     : []
-               ),
-  variantStock: normalizeVariantStock(
-                  raw.variantStock,
-                  (raw.sizes && typeof raw.sizes === "object" && !Array.isArray(raw.sizes))
-                    ? raw.sizes
-                    : Array.isArray(raw.sizes)
-                      ? Object.fromEntries(raw.sizes.map((s) => [s, 99]))
-                      : {},
-                  raw.colors
-                ),
-  sizes:       getSizeTotalsFromVariantStock(
-                 normalizeVariantStock(
-                   raw.variantStock,
-                   (raw.sizes && typeof raw.sizes === "object" && !Array.isArray(raw.sizes))
-                     ? raw.sizes
-                     : Array.isArray(raw.sizes)
-                       ? Object.fromEntries(raw.sizes.map((s) => [s, 99]))
-                       : {},
-                   raw.colors
-                 ),
-                 normalizeSizeTotals(raw.sizes)
-               ),
-  featured:    raw.featured === true,
-  active:      raw.active !== false,
-});
 
 export const getProducts = async (filters = {}) => {
   const col = collection(db, PRODUCTS_COL);
