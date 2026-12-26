@@ -1,6 +1,6 @@
 import { SignJWT, UnsecuredJWT, generateKeyPair } from "jose";
 import { expect, test } from "vitest";
-import { verifyIdToken } from "../netlify/lib/firebase.mjs";
+import { readServiceAccount, verifyIdToken } from "../netlify/lib/firebase.mjs";
 
 const PROJECT = "demo-vilanova";
 const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -28,4 +28,23 @@ test("rechaza un token sin firma", async () => {
   const token = new UnsecuredJWT({}).setSubject("ana").setIssuedAt().setExpirationTime("1h")
     .setIssuer(`https://securetoken.google.com/${PROJECT}`).setAudience(PROJECT).encode();
   await expect(verifyIdToken(token, PROJECT, publicKey)).rejects.toThrow();
+});
+
+const account = { project_id: PROJECT, client_email: "a@x.test", private_key: "-----BEGIN-----\nabc\n-----END-----\n" };
+const pretty = JSON.stringify(account, null, 2);
+
+test.each([
+  ["en JSON", pretty],
+  ["en base64", Buffer.from(pretty).toString("base64")],
+  ["con saltos de línea reales en la clave", pretty.replaceAll("\\n", "\n")],
+])("lee la cuenta de servicio %s", (_, raw) => {
+  expect(readServiceAccount(raw)).toEqual(account);
+});
+
+test.each([
+  ["FIREBASE_KEY_MISSING", " "],
+  ["FIREBASE_KEY_NOT_JSON", "-----BEGIN PRIVATE KEY-----"],
+  ["FIREBASE_KEY_INCOMPLETE", '{"apiKey":"x"}'],
+])("avisa %s", (code, raw) => {
+  expect(() => readServiceAccount(raw)).toThrow(expect.objectContaining({ code }));
 });

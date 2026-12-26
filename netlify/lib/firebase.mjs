@@ -1,14 +1,33 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { initializeFirestore } from "firebase-admin/firestore";
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
+import { ApiError } from "./http.mjs";
 
 const ADMIN_ROLES = ["admin", "Propietario"];
 
-/* FIREBASE_SERVICE_ACCOUNT acepta el JSON tal cual o codificado en base64 */
-const readServiceAccount = () => {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
-  if (!raw) throw new Error("Falta la variable FIREBASE_SERVICE_ACCOUNT");
-  return JSON.parse(raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8"));
+/* El código llega al navegador para saber qué corregir en Netlify, sin mostrar el valor */
+const configError = (code, detail) => {
+  console.error(`FIREBASE_SERVICE_ACCOUNT: ${detail}`);
+  return new ApiError(500, code, "Hubo un problema en el servidor. Intentá de nuevo.");
+};
+
+/* Acepta el JSON tal cual o en base64. Al pegarlo, los \n de la clave privada
+   pueden quedar como saltos de línea reales, que JSON no admite dentro de un texto */
+export const readServiceAccount = (raw = process.env.FIREBASE_SERVICE_ACCOUNT) => {
+  const value = raw?.trim();
+  if (!value) throw configError("FIREBASE_KEY_MISSING", "la variable no está cargada");
+
+  let account;
+  try {
+    const json = value.startsWith("{") ? value : Buffer.from(value, "base64").toString("utf8");
+    account = JSON.parse(json.replace(/"[^"]*"/g, (text) => text.replace(/\r?\n/g, "\\n")));
+  } catch {
+    throw configError("FIREBASE_KEY_NOT_JSON", "no es el JSON completo de la cuenta de servicio");
+  }
+  if (!account?.project_id || !account.client_email || !account.private_key) {
+    throw configError("FIREBASE_KEY_INCOMPLETE", "al JSON le falta project_id, client_email o private_key");
+  }
+  return account;
 };
 
 let db;
