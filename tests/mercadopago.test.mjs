@@ -22,9 +22,14 @@ test("usa el token sin espacios ni saltos de línea", async () => {
 
 test.each([[401, "MP_TOKEN_REJECTED"], [403, "MP_TOKEN_REJECTED"], [400, "MP_REJECTED_400"]])(
   "traduce un %i de Mercado Pago a %s", async (status, code) => {
-    respond(status, { message: "no" });
+    respond(status, { message: "invalid date" });
     await expect(createMpClient().createPreference({}, "k")).rejects.toMatchObject({ code, status: 502 });
   });
+
+test("informa el motivo del rechazo", async () => {
+  respond(400, { message: "invalid date" });
+  await expect(createMpClient().createPreference({}, "k")).rejects.toMatchObject({ detail: "invalid date" });
+});
 
 test("un pago inexistente conserva el 404", async () => {
   respond(404, { message: "Payment not found" });

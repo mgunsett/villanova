@@ -21,6 +21,7 @@ const post = async (path, body = {}) => {
   if (!res.ok || !data) {
     throw Object.assign(new Error(data?.message || "Hubo un problema en el servidor. Intentá de nuevo."), {
       code: data?.code,
+      detail: data?.detail,
     });
   }
   return data;

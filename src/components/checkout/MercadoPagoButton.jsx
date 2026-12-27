@@ -32,7 +32,7 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
         const data = await createPreference(orderData);
         if (!cancelled) setPreferenceId(data.preferenceId);
       } catch (err) {
-        console.error("MercadoPago preference error:", err.code, err);
+        console.error("MercadoPago preference error:", err.code, err.detail, err);
         if (!cancelled) setError(err.message);
       } finally {
         if (!cancelled) setLoading(false);
