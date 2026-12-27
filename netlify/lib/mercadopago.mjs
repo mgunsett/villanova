@@ -21,13 +21,22 @@ const call = async (request) => {
   }
 };
 
+/* APP_USR-<n.º de aplicación>-<fecha>-<hash>-<usuario>. La Public Key empieza igual, pero sigue con un UUID */
+const TOKEN_FORMAT = /^(?:APP_USR|TEST)-(\d+)-\d+-[0-9a-f]+-(\d+)$/i;
+
 export const createMpClient = () => {
   const accessToken = process.env.MP_ACCESS_TOKEN?.trim();
   if (!accessToken) throw mpError("MP_TOKEN_MISSING", "falta la variable MP_ACCESS_TOKEN");
 
+  if (/^(APP_USR|TEST)-[0-9a-f]{8}-[0-9a-f]{4}-/i.test(accessToken)) {
+    throw mpError("MP_TOKEN_IS_PUBLIC_KEY", "MP_ACCESS_TOKEN tiene la Public Key, no el Access Token");
+  }
+
   const config = new MercadoPagoConfig({ accessToken, options: { timeout: 8000 } });
 
   return {
+    // El número de aplicación no es secreto: figura en el panel de Mercado Pago
+    application: accessToken.match(TOKEN_FORMAT)?.[1] || "formato desconocido",
     createPreference: (body, idempotencyKey) =>
       call(() => new Preference(config).create({ body, requestOptions: { idempotencyKey } })),
     getPayment: (id) => call(() => new Payment(config).get({ id })),

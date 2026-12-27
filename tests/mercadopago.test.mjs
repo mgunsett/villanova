@@ -14,6 +14,16 @@ test("avisa si falta el token", () => {
   expect(() => createMpClient()).toThrow(expect.objectContaining({ code: "MP_TOKEN_MISSING" }));
 });
 
+test("avisa si cargaron la Public Key como token", () => {
+  vi.stubEnv("MP_ACCESS_TOKEN", "APP_USR-0a1b2c3d-1111-2222-3333-444455556666");
+  expect(() => createMpClient()).toThrow(expect.objectContaining({ code: "MP_TOKEN_IS_PUBLIC_KEY" }));
+});
+
+test("lee el número de aplicación del token", () => {
+  vi.stubEnv("MP_ACCESS_TOKEN", `APP_USR-123456-010203-${"a".repeat(32)}-789`);
+  expect(createMpClient().application).toBe("123456");
+});
+
 test("usa el token sin espacios ni saltos de línea", async () => {
   respond(200, { id: "pref" });
   expect((await createMpClient().createPreference({}, "k")).id).toBe("pref");

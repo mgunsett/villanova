@@ -23,7 +23,10 @@ export default handle(async () => {
       return tags?.includes("test_user") ? "ok (cuenta de prueba)" : "ok";
     }),
   ]);
-  return { firebase, mercadopago, webhook: process.env.MP_WEBHOOK_SECRET?.trim() ? "ok" : "MISSING" };
+  let application = null;
+  try { ({ application } = createMpClient()); } catch { /* ya lo informa mercadopago */ }
+
+  return { firebase, mercadopago, application, webhook: process.env.MP_WEBHOOK_SECRET?.trim() ? "ok" : "MISSING" };
 });
 
 export const config = {
