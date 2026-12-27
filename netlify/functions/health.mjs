@@ -26,24 +26,7 @@ export default handle(async () => {
   let application = null;
   try { ({ application } = createMpClient()); } catch { /* ya lo informa mercadopago */ }
 
-  // Temporal: a qué API de Mercado Pago tiene acceso la aplicación. Los pedidos vacíos no crean nada
-  const probe = async (path) => {
-    const res = await fetch(`https://api.mercadopago.com${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN?.trim()}`,
-        "Content-Type": "application/json",
-        "X-Idempotency-Key": crypto.randomUUID(),
-      },
-      body: "{}",
-    });
-    const { code, message, errors } = await res.json().catch(() => ({}));
-    return [res.status, code, message || errors?.[0]?.message].filter(Boolean).join(" ").slice(0, 200);
-  };
-  const apis = Object.fromEntries(await Promise.all(["/checkout/preferences", "/v1/orders", "/v1/payments"]
-    .map(async (path) => [path, await probe(path).catch(() => "sin respuesta")])));
-
-  return { apis, firebase, mercadopago, application, webhook: process.env.MP_WEBHOOK_SECRET?.trim() ? "ok" : "MISSING" };
+  return { firebase, mercadopago, application, webhook: process.env.MP_WEBHOOK_SECRET?.trim() ? "ok" : "MISSING" };
 });
 
 export const config = {

@@ -43,6 +43,8 @@ Los cambios en estas variables se aplican recién en el siguiente deploy.
 
 En Webhooks > Configurar notificaciones va la URL del sitio terminada en `/api/mercadopago/webhook`, con el evento **Pagos**. El modo de pruebas usa la URL de la vista previa y el productivo la del sitio publicado.
 
+Para comprobarlas, abrir `/api/health`. Si Mercado Pago responde `403: At least one policy returned UNAUTHORIZED`, bloqueó la cuenta de esas credenciales.
+
 ### Reglas de Firestore
 
 `firestore.rules` no permite crear ni modificar órdenes desde el navegador. Hay que publicarlas junto con este backend: antes, la versión anterior de la tienda dejaría de registrar pedidos.
