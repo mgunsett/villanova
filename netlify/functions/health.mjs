@@ -7,7 +7,8 @@ const check = async (fn) => {
     return (await fn()) || "ok";
   } catch (err) {
     console.error(err);
-    return err.code && typeof err.code === "string" ? err.code : "ERROR";
+    if (typeof err.code !== "string") return "ERROR";
+    return err.detail ? `${err.code} (${err.detail})` : err.code;
   }
 };
 
@@ -16,7 +17,9 @@ export default handle(async () => {
   const [firebase, mercadopago] = await Promise.all([
     check(async () => { await getDb().collection("products").limit(1).get(); }),
     check(async () => {
-      const { tags } = await createMpClient().getAccount();
+      const mp = createMpClient();
+      const { tags } = await mp.getAccount();
+      await mp.checkCanCreatePreference();
       return tags?.includes("test_user") ? "ok (cuenta de prueba)" : "ok";
     }),
   ]);

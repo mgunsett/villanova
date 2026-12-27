@@ -31,6 +31,14 @@ test("informa el motivo del rechazo", async () => {
   await expect(createMpClient().createPreference({}, "k")).rejects.toMatchObject({ detail: "invalid date" });
 });
 
+test("comprueba el permiso para cobrar", async () => {
+  respond(400, { message: "items needed" });
+  await expect(createMpClient().checkCanCreatePreference()).resolves.toBeUndefined();
+  respond(403, { message: "policy" });
+  await expect(createMpClient().checkCanCreatePreference())
+    .rejects.toMatchObject({ code: "MP_TOKEN_REJECTED", detail: "403: policy" });
+});
+
 test("un pago inexistente conserva el 404", async () => {
   respond(404, { message: "Payment not found" });
   await expect(createMpClient().getPayment("1")).rejects.toMatchObject({ status: 404 });
