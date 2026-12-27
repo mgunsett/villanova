@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react";
 import { Box, Button, Text, Spinner, VStack } from "@chakra-ui/react";
 import { initMercadoPago, Wallet } from "@mercadopago/sdk-react";
-import { createPreference } from "../../services/api";
+import { createCheckout } from "../../services/api";
 
 const MP_PUBLIC_KEY = import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY;
 
 let mpInitialized = false;
 
 const MercadoPagoButton = ({ orderData, disabled }) => {
-  const [preferenceId, setPreferenceId] = useState(null);
+  const [checkout, setCheckout] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -25,21 +25,21 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
 
     let cancelled = false;
 
-    const loadPreference = async () => {
+    const loadCheckout = async () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await createPreference(orderData);
-        if (!cancelled) setPreferenceId(data.preferenceId);
+        const data = await createCheckout(orderData);
+        if (!cancelled) setCheckout(data);
       } catch (err) {
-        console.error("MercadoPago preference error:", err.code, err.detail, err);
+        console.error("MercadoPago checkout error:", err.code, err.detail, err);
         if (!cancelled) setError(err.message);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
-    loadPreference();
+    loadCheckout();
     return () => { cancelled = true; };
   }, [orderData, disabled, attempt]);
 
@@ -78,10 +78,10 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
           </Button>
         )}
 
-        {preferenceId && (
+        {checkout && (
           <Box id="wallet_container">
             <Wallet
-              initialization={{ preferenceId, redirectMode: "self" }}
+              initialization={{ orderId: checkout.mpOrderId, clientToken: checkout.clientToken, redirectMode: "self" }}
               customization={{ visual: { buttonBackground: "black", borderRadius: "8px" } }}
             />
           </Box>

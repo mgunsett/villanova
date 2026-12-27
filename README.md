@@ -18,7 +18,7 @@ Está en `netlify/functions` y la lógica de pedidos, en `netlify/lib/orders.mjs
 | Ruta | Qué hace |
 | --- | --- |
 | `POST /api/orders` | Calcula precios, reserva el stock y crea la orden |
-| `POST /api/orders/:id/preference` | Crea la preferencia de Mercado Pago |
+| `POST /api/orders/:id/checkout` | Crea la orden de cobro en Mercado Pago (API de Orders) |
 | `POST /api/orders/:id/transfer` | Pasa la orden a transferencia, con el 10% de descuento |
 | `POST /api/orders/:id/sync` | Consulta el pago al volver de Mercado Pago |
 | `POST /api/mercadopago/webhook` | Recibe los avisos de pago |
@@ -41,7 +41,7 @@ Se cargan en Project configuration > Environment variables. Las tres primeras so
 
 Los cambios en estas variables se aplican recién en el siguiente deploy.
 
-En Webhooks > Configurar notificaciones va la URL del sitio terminada en `/api/mercadopago/webhook`, con el evento **Pagos**. El modo de pruebas usa la URL de la vista previa y el productivo la del sitio publicado.
+En Webhooks > Configurar notificaciones va la URL del sitio terminada en `/api/mercadopago/webhook`, con el evento **Order (Mercado Pago)**. El modo de pruebas usa la URL de la vista previa y el productivo la del sitio publicado.
 
 Para comprobarlas, abrir `/api/health`. Si Mercado Pago responde `403: At least one policy returned UNAUTHORIZED`, bloqueó la cuenta de esas credenciales.
 

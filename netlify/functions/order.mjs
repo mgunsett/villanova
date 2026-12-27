@@ -1,24 +1,22 @@
 import { getDb } from "../lib/firebase.mjs";
 import { ApiError, handle, readJson } from "../lib/http.mjs";
 import { createMpClient } from "../lib/mercadopago.mjs";
-import { chooseTransfer, createPreference, getOrderStatus, recordPayment } from "../lib/orders.mjs";
+import { chooseTransfer, createCheckout, getOrderStatus, syncPayment } from "../lib/orders.mjs";
 
 const actions = {
   status: getOrderStatus,
 
-  preference: (order, req) =>
-    createPreference({ ...order, mp: createMpClient(), siteUrl: new URL(req.url).origin }),
+  checkout: (order, req) =>
+    createCheckout({ ...order, mp: createMpClient(), siteUrl: new URL(req.url).origin }),
 
   transfer: chooseTransfer,
 
   /* Al volver de Mercado Pago, consulta el pago sin esperar el aviso */
-  sync: async (order, req, { paymentId }) => {
+  sync: async (order) => {
     const current = await getOrderStatus(order);
-    if (current.paid || !/^\d{1,30}$/.test(String(paymentId))) return current;
+    if (current.paid || !current.mpOrderId) return current;
 
-    const payment = await createMpClient().getPayment(String(paymentId));
-    if (payment.external_reference !== order.orderId) return current;
-    await recordPayment({ db: order.db, payment });
+    await syncPayment({ db: order.db, mp: createMpClient(), mpOrderId: current.mpOrderId });
     return getOrderStatus(order);
   },
 };
@@ -31,7 +29,7 @@ export default handle(async (req, context) => {
   if (!/^[\w-]{1,100}$/.test(id) || typeof body?.token !== "string") {
     throw new ApiError(404, "ORDER_NOT_FOUND", "No encontramos el pedido");
   }
-  return actions[action]({ db: getDb(), orderId: id, token: body.token }, req, body);
+  return actions[action]({ db: getDb(), orderId: id, token: body.token }, req);
 });
 
 export const config = {

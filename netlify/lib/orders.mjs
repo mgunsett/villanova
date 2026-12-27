@@ -7,6 +7,7 @@ import { isPaidOrder } from "../../src/utils/orders";
 import { getProductPrice } from "../../src/utils/products";
 import { getShippingCost } from "../../src/utils/shipping";
 import { ApiError } from "./http.mjs";
+import { toPayment } from "./mercadopago.mjs";
 import { addMovements, loadStock } from "./stock.mjs";
 
 const MINUTE = 60 * 1000;
@@ -18,7 +19,7 @@ export const RESERVATION = {
   transfer: 48 * HOUR,        // esperando la transferencia
   pendingPayment: 96 * HOUR,  // pago en efectivo o en revisión
 };
-const CASH_PAYMENT_LIMIT = 72 * HOUR;
+const CASH_PAYMENT_LIMIT = "P3D"; // menos que la reserva, porque el pago tarda en acreditarse
 
 const orderInput = z.object({
   items: z.array(z.object({
@@ -133,52 +134,59 @@ export const createOrder = async ({ db, body, userId = null, now = Date.now() })
   });
 };
 
-/* Mercado Pago pide la fecha con zona horaria explícita */
-const toMpDate = (ms) => new Date(ms - 3 * HOUR).toISOString().replace("Z", "-03:00");
+const toAmount = (n) => n.toFixed(2);
 
-export const createPreference = async ({ db, mp, orderId, token, siteUrl, now = Date.now() }) => {
+/* Crea la order de Mercado Pago, o devuelve la que ya tiene el pedido */
+export const createCheckout = async ({ db, mp, orderId, token, siteUrl, now = Date.now() }) => {
   const order = await db.runTransaction((tx) => requireOrder(tx, db, orderId, token), { readOnly: true });
   requireReservation(order);
-  if (order.mpPreferenceId) return { preferenceId: order.mpPreferenceId };
+  if (order.mpOrderId) return { mpOrderId: order.mpOrderId, clientToken: order.secret.mpClientToken };
 
   const { subtotal, shippingCost } = order.totals;
   const items = order.items.map((i) => ({
-    id: i.productId,
-    title: [i.name, `Talle ${i.size}`, i.color && `Color ${i.color}`].filter(Boolean).join(" - "),
+    title: [i.name, `Talle ${i.size}`, i.color && `Color ${i.color}`].filter(Boolean).join(" - ").slice(0, 256),
     quantity: i.quantity,
-    unit_price: i.price,
-    currency_id: "ARS",
+    unit_price: toAmount(i.price),
+    external_code: i.productId.slice(0, 30),
     ...(i.image.startsWith("https://") ? { picture_url: i.image } : {}),
   }));
-  if (shippingCost > 0) {
-    items.push({ id: "shipping", title: "Envío", quantity: 1, unit_price: shippingCost, currency_id: "ARS" });
-  }
+  if (shippingCost > 0) items.push({ title: "Envío", quantity: 1, unit_price: toAmount(shippingCost) });
 
-  const preference = await mp.createPreference({
+  // El checkout vence junto con la reserva del stock
+  const minutes = Math.max(1, Math.floor((order.reservedUntil.toMillis() - now) / MINUTE));
+
+  const mpOrder = await mp.createOrder({
+    type: "online",
+    processing_mode: "manual",
+    external_reference: orderId,
+    total_amount: toAmount(subtotal + shippingCost),
     items,
     payer: {
-      name: order.shipping.name,
-      surname: order.shipping.lastName,
       email: order.shipping.email,
+      first_name: order.shipping.name,
+      last_name: order.shipping.lastName,
       identification: { type: "DNI", number: order.shipping.dni },
     },
-    external_reference: orderId,
-    back_urls: {
-      success: `${siteUrl}/pago-exitoso`,
-      pending: `${siteUrl}/pago-pendiente`,
-      failure: `${siteUrl}/pago-fallido`,
+    expiration_time: `PT${minutes}M`,
+    config: {
+      default_payment_due_date: CASH_PAYMENT_LIMIT,
+      online: {
+        success_url: `${siteUrl}/pago-exitoso`,
+        pending_url: `${siteUrl}/pago-pendiente`,
+        failure_url: `${siteUrl}/pago-fallido`,
+        ...(siteUrl.startsWith("https://") ? { auto_return: "approved" } : {}),
+      },
     },
-    ...(siteUrl.startsWith("https://") ? {
-      auto_return: "approved",
-      notification_url: `${siteUrl}/api/mercadopago/webhook?source_news=webhooks`,
-    } : {}),
-    expires: true,
-    expiration_date_to: toMpDate(order.reservedUntil.toMillis()),
-    date_of_expiration: toMpDate(now + CASH_PAYMENT_LIMIT),
-  }, `${orderId}-${subtotal + shippingCost}`);
+  }, `${orderId}-${minutes}`); // la misma clave exige el mismo contenido
 
-  await orderRef(db, orderId).update({ mpPreferenceId: preference.id });
-  return { preferenceId: preference.id };
+  return db.runTransaction(async (tx) => {
+    // Si dos pestañas la crearon a la vez, queda la primera
+    const current = await requireOrder(tx, db, orderId, token);
+    if (current.mpOrderId) return { mpOrderId: current.mpOrderId, clientToken: current.secret.mpClientToken };
+    tx.update(orderRef(db, orderId), { mpOrderId: mpOrder.id });
+    tx.update(secretRef(db, orderId), { mpClientToken: mpOrder.client_token });
+    return { mpOrderId: mpOrder.id, clientToken: mpOrder.client_token };
+  });
 };
 
 /* El cliente elige transferencia: se aplica el descuento y se extiende la reserva */
@@ -202,38 +210,59 @@ export const chooseTransfer = ({ db, orderId, token, now = Date.now() }) => db.r
 });
 
 export const getOrderStatus = ({ db, orderId, token }) => db.runTransaction(async (tx) => {
-  const { status, mpStatus = null } = await requireOrder(tx, db, orderId, token);
-  return { status, mpStatus, paid: isPaidOrder({ status }) };
+  const { status, mpStatus = null, mpOrderId = null } = await requireOrder(tx, db, orderId, token);
+  return { status, mpStatus, mpOrderId, paid: isPaidOrder({ status }) };
 }, { readOnly: true });
+
+const REFUND_REASONS = {
+  refunded: "Mercado Pago devolvió el dinero. Si la prenda vuelve al local, cancelá la orden para reponer el stock",
+  partially_refunded: "Mercado Pago devolvió una parte del dinero. Revisá si alguna prenda vuelve al local",
+  charged_back: "El cliente desconoció el pago. Revisalo en Mercado Pago",
+};
+
+/* Consulta en Mercado Pago el cobro de un pedido y lo aplica */
+export const syncPayment = async ({ db, mp, mpOrderId, now = Date.now() }) => {
+  let mpOrder;
+  try {
+    mpOrder = await mp.getOrder(mpOrderId);
+  } catch (err) {
+    if (err?.status === 404) return "ignored";
+    throw err;
+  }
+  return recordPayment({ db, payment: toPayment(mpOrder), now });
+};
 
 /* Aplica a la orden lo que informa Mercado Pago. Se puede repetir sin duplicar efectos */
 export const recordPayment = ({ db, payment, now = Date.now() }) => db.runTransaction(async (tx) => {
-  const orderId = payment.external_reference;
+  const { orderId } = payment;
   if (!orderId || !/^[\w-]{1,100}$/.test(orderId)) return "ignored";
 
   const order = await readOrder(tx, db, orderId);
   if (!order?.managed) return "ignored";
 
   const ref = orderRef(db, orderId);
-  const paymentId = String(payment.id);
+  const paymentId = payment.id;
   const update = (data) => tx.update(ref, { ...data, updatedAt: FieldValue.serverTimestamp() });
   const review = (reason) => {
     update({ reviewReason: reason });
     return "review";
   };
 
-  if (payment.status === "approved") {
+  // Una devolución parcial de un pago que nunca se registró también es una venta
+  const missedSale = payment.status === "partially_refunded" && order.mpPaymentId !== paymentId;
+
+  if (payment.status === "approved" || missedSale) {
     if (order.mpPaymentId === paymentId) return "unchanged";
     if (isPaidOrder(order)) return review(`Llegó otro pago aprobado para esta orden: ${paymentId}`);
 
     // Mercado Pago siempre cobra el total sin el descuento por transferencia
     const total = order.totals.subtotal + order.totals.shippingCost;
-    if (payment.currency_id !== "ARS" || payment.transaction_amount !== total) {
+    if ((payment.currency && payment.currency !== "ARS") || payment.total !== total) {
       return review(`El pago ${paymentId} no coincide con el total de la orden`);
     }
 
     let stockStatus = "sold";
-    let reviewReason = null;
+    let reviewReason = missedSale ? REFUND_REASONS.partially_refunded : null;
     if (order.stockStatus !== "reserved") {
       // Pagó después de que venció la reserva: se intenta descontar otra vez
       const stock = await loadStock(tx, db, order.items);
@@ -264,7 +293,7 @@ export const recordPayment = ({ db, payment, now = Date.now() }) => db.runTransa
     return "approved";
   }
 
-  if (["pending", "in_process", "authorized"].includes(payment.status)) {
+  if (payment.status === "pending") {
     if (order.stockStatus !== "reserved" || isPaidOrder(order)) return "unchanged";
     if (order.mpPendingId === paymentId && order.mpStatus === "pending") return "unchanged";
     update({
@@ -276,7 +305,7 @@ export const recordPayment = ({ db, payment, now = Date.now() }) => db.runTransa
     return "pending";
   }
 
-  if (["rejected", "cancelled"].includes(payment.status)) {
+  if (payment.status === "rejected") {
     // El cliente puede reintentar: el stock sigue reservado hasta que venza el plazo
     if (order.stockStatus !== "reserved" || order.mpPendingId !== paymentId || order.mpStatus !== "pending") {
       return "unchanged";
@@ -285,14 +314,9 @@ export const recordPayment = ({ db, payment, now = Date.now() }) => db.runTransa
     return "rejected";
   }
 
-  if (["refunded", "charged_back"].includes(payment.status)) {
+  if (Object.hasOwn(REFUND_REASONS, payment.status)) {
     if (order.mpPaymentId !== paymentId || order.mpStatus === payment.status) return "unchanged";
-    update({
-      mpStatus: payment.status,
-      reviewReason: payment.status === "refunded"
-        ? "Mercado Pago devolvió el dinero. Si la prenda vuelve al local, cancelá la orden para reponer el stock"
-        : "El cliente desconoció el pago. Revisalo en Mercado Pago",
-    });
+    update({ mpStatus: payment.status, reviewReason: REFUND_REASONS[payment.status] });
     return "review";
   }
 
@@ -353,12 +377,8 @@ export const expireReservations = async ({ db, mp, now = Date.now(), limit = 20 
     .get();
 
   const results = await Promise.allSettled(due.docs.map(async (snap) => {
-    if (snap.data().mpPreferenceId) {
-      const payments = await mp.searchPayments(snap.id);
-      for (const payment of payments) {
-        await recordPayment({ db, payment: { ...payment, external_reference: snap.id }, now });
-      }
-    }
+    const { mpOrderId } = snap.data();
+    if (mpOrderId) await syncPayment({ db, mp, mpOrderId, now });
 
     return db.runTransaction(async (tx) => {
       const order = await readOrder(tx, db, snap.id);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { VStack, Text, Button, Box, Spinner } from "@chakra-ui/react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { CheckCircle, Clock, XCircle } from "lucide-react";
 import { useCart } from "../../context/CartContext";
 import { syncOrder } from "../../services/api";
@@ -45,9 +45,7 @@ const WAIT_MS = 2500;
 /* Muestra el estado real del pedido, sin confiar en la dirección a la que volvió el cliente */
 const PaymentResult = ({ failed = false }) => {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const { clearCart } = useCart();
-  const paymentId = params.get("payment_id") || params.get("collection_id");
   const [view, setView] = useState("checking");
 
   useEffect(() => {
@@ -59,7 +57,7 @@ const PaymentResult = ({ failed = false }) => {
       let status = null;
       if (order) {
         try {
-          status = await syncOrder(order, paymentId);
+          status = await syncOrder(order);
         } catch (err) {
           console.error("No se pudo consultar el pedido:", err);
         }
@@ -81,7 +79,7 @@ const PaymentResult = ({ failed = false }) => {
 
     check(1);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [paymentId, failed, clearCart]);
+  }, [failed, clearCart]);
 
   const { color, icon, title, text } = VIEWS[view];
 

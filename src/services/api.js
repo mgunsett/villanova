@@ -30,8 +30,8 @@ const post = async (path, body = {}) => {
 const orderPath = (orderId, action) => `/orders/${encodeURIComponent(orderId)}/${action}`;
 
 export const createOrder = (data) => post("/orders", data);
-export const createPreference = ({ orderId, token }) => post(orderPath(orderId, "preference"), { token });
+export const createCheckout = ({ orderId, token }) => post(orderPath(orderId, "checkout"), { token });
 export const chooseTransfer = ({ orderId, token }) => post(orderPath(orderId, "transfer"), { token });
-export const syncOrder = ({ orderId, token }, paymentId) => post(orderPath(orderId, "sync"), { token, paymentId });
+export const syncOrder = ({ orderId, token }) => post(orderPath(orderId, "sync"), { token });
 export const updateOrderStatus = (orderId, status) =>
   post(`/admin/orders/${encodeURIComponent(orderId)}/status`, { status });

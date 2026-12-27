@@ -3,7 +3,7 @@ import { initializeApp } from "firebase-admin/app";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getDb } from "../netlify/lib/firebase.mjs";
 import {
-  RESERVATION, chooseTransfer, createOrder, createPreference,
+  RESERVATION, chooseTransfer, createOrder, createCheckout,
   expireReservations, getOrderStatus, recordPayment, setOrderStatus,
 } from "../netlify/lib/orders.mjs";
 
@@ -25,9 +25,16 @@ const stockOf = async (color = "Negro") => (await product()).variantStock.ME[col
 const getOrder = async (id) => (await db.collection("orders").doc(id).get()).data();
 const movements = async () => (await db.collection("stockMovements").get()).docs.map((d) => d.data());
 const payment = (orderId, data = {}) => ({
-  id: 111, status: "approved", currency_id: "ARS", transaction_amount: 31000, external_reference: orderId, ...data,
+  id: "ORD111", status: "approved", currency: "ARS", total: 31000, orderId, ...data,
 });
-const noPayments = { searchPayments: async () => [] };
+const mpOrder = (orderId, data = {}) => ({
+  id: "ORD111", external_reference: orderId, status: "processed", status_detail: "accredited",
+  total_amount: "31000.00", currency: "ARS", ...data,
+});
+const noPayments = { getOrder: async (id) => ({ id, status: "created", total_amount: "0" }) };
+const withCheckout = ({ orderId, token }) => createCheckout({
+  db, orderId, token, siteUrl: "https://t.test", mp: { createOrder: async () => ({ id: "ORD111", client_token: "ct" }) },
+});
 const later = (ms) => Date.now() + ms + 1000;
 
 beforeEach(async () => {
@@ -92,25 +99,26 @@ test("un segundo intento del mismo cliente reemplaza su reserva", async () => {
   expect(await getOrder(first.orderId)).toMatchObject({ status: "cancelled", stockStatus: "released" });
 });
 
-test("la preferencia usa los datos de la orden y se crea una sola vez", async () => {
+test("el checkout usa los datos de la orden y se crea una sola vez", async () => {
   const { orderId, token } = await createOrder({ db, body: body() });
-  const mp = { createPreference: vi.fn(async () => ({ id: "pref" })) };
+  const mp = { createOrder: vi.fn(async () => ({ id: "ORD111", client_token: "ct" })) };
   const args = { db, mp, orderId, token, siteUrl: "https://tienda.test" };
-  await createPreference(args);
-  await createPreference(args);
+  expect(await createCheckout(args)).toEqual({ mpOrderId: "ORD111", clientToken: "ct" });
+  expect(await createCheckout(args)).toEqual({ mpOrderId: "ORD111", clientToken: "ct" });
 
-  expect(mp.createPreference).toHaveBeenCalledTimes(1);
-  const [pref] = mp.createPreference.mock.calls[0];
-  expect(pref.items.reduce((sum, i) => sum + i.unit_price * i.quantity, 0)).toBe(31000);
-  expect(pref.external_reference).toBe(orderId);
-  expect(pref.notification_url).toBe("https://tienda.test/api/mercadopago/webhook?source_news=webhooks");
-  await expect(createPreference({ ...args, token: "otro" })).rejects.toMatchObject({ status: 404 });
+  expect(mp.createOrder).toHaveBeenCalledTimes(1);
+  const [order] = mp.createOrder.mock.calls[0];
+  expect(order.items.reduce((sum, i) => sum + i.unit_price * i.quantity, 0)).toBe(31000);
+  expect(order).toMatchObject({ total_amount: "31000.00", external_reference: orderId });
+  expect(order.expiration_time).toMatch(/^PT(59|60)M$/);
+  expect(await getOrder(orderId)).not.toHaveProperty("mpClientToken");
+  await expect(createCheckout({ ...args, token: "otro" })).rejects.toMatchObject({ status: 404 });
 });
 
 test("un pago aprobado confirma la venta una sola vez aunque el aviso se repita", async () => {
   const { orderId, token } = await createOrder({ db, body: body() });
   await Promise.all([1, 2, 3].map(() => recordPayment({ db, payment: payment(orderId) })));
-  expect(await getOrder(orderId)).toMatchObject({ status: "approved", stockStatus: "sold", mpPaymentId: "111", reservedUntil: null });
+  expect(await getOrder(orderId)).toMatchObject({ status: "approved", stockStatus: "sold", mpPaymentId: "ORD111", reservedUntil: null });
   expect(await stockOf()).toBe(1);
   expect(await movements()).toHaveLength(1);
   expect(await getOrderStatus({ db, orderId, token })).toMatchObject({ paid: true });
@@ -119,8 +127,8 @@ test("un pago aprobado confirma la venta una sola vez aunque el aviso se repita"
 
 test("un pago de otro monto u otra moneda no aprueba la orden", async () => {
   const { orderId } = await createOrder({ db, body: body() });
-  expect(await recordPayment({ db, payment: payment(orderId, { transaction_amount: 1 }) })).toBe("review");
-  expect(await recordPayment({ db, payment: payment(orderId, { currency_id: "USD" }) })).toBe("review");
+  expect(await recordPayment({ db, payment: payment(orderId, { total: 1 }) })).toBe("review");
+  expect(await recordPayment({ db, payment: payment(orderId, { currency: "USD" }) })).toBe("review");
   expect(await getOrder(orderId)).toMatchObject({ status: "pending" });
 });
 
@@ -129,7 +137,7 @@ test("ignora órdenes que no creó el servidor", async () => {
     status: "pending", stockStatus: "reserved", items: [{ ...negro(500), name: "Buzo" }],
     totals: { subtotal: 1, shippingCost: 0, total: 1 }, reservedUntil: new Date(0),
   });
-  expect(await recordPayment({ db, payment: payment("falsa", { transaction_amount: 1 }) })).toBe("ignored");
+  expect(await recordPayment({ db, payment: payment("falsa", { total: 1 }) })).toBe("ignored");
   expect(await expireReservations({ db, mp: noPayments })).toBe(0);
   await setOrderStatus({ db, orderId: "falsa", status: "cancelled" });
   expect(await stockOf()).toBe(2);
@@ -146,8 +154,8 @@ test("una reserva vencida devuelve el stock una sola vez", async () => {
 
 test("antes de vencer una reserva detecta un pago cuyo aviso no llegó", async () => {
   const { orderId, token } = await createOrder({ db, body: body() });
-  await createPreference({ db, mp: { createPreference: async () => ({ id: "p" }) }, orderId, token, siteUrl: "https://t.test" });
-  const mp = { searchPayments: async () => [payment(orderId)] };
+  await withCheckout({ orderId, token });
+  const mp = { getOrder: async () => mpOrder(orderId) };
   expect(await expireReservations({ db, mp, now: later(RESERVATION.checkout) })).toBe(0);
   expect(await getOrder(orderId)).toMatchObject({ status: "approved" });
   expect(await stockOf()).toBe(1);
@@ -155,9 +163,9 @@ test("antes de vencer una reserva detecta un pago cuyo aviso no llegó", async (
 
 test("si Mercado Pago no responde, la reserva no se libera", async () => {
   const { orderId, token } = await createOrder({ db, body: body() });
-  await createPreference({ db, mp: { createPreference: async () => ({ id: "p" }) }, orderId, token, siteUrl: "https://t.test" });
+  await withCheckout({ orderId, token });
   vi.spyOn(console, "error").mockImplementationOnce(() => {});
-  const mp = { searchPayments: async () => { throw new Error("timeout"); } };
+  const mp = { getOrder: async () => { throw new Error("timeout"); } };
   expect(await expireReservations({ db, mp, now: later(RESERVATION.checkout) })).toBe(0);
   expect(await stockOf()).toBe(1);
 });
@@ -165,14 +173,14 @@ test("si Mercado Pago no responde, la reserva no se libera", async () => {
 test("un pago tardío vuelve a descontar stock, o avisa si ya no hay", async () => {
   const a = await createOrder({ db, body: body([negro(2)], 51000) });
   await expireReservations({ db, mp: noPayments, now: later(RESERVATION.checkout) });
-  await recordPayment({ db, payment: payment(a.orderId, { transaction_amount: 51000 }) });
+  await recordPayment({ db, payment: payment(a.orderId, { total: 51000 }) });
   expect(await stockOf()).toBe(0);
 
   await setOrderStatus({ db, orderId: a.orderId, status: "cancelled" });
   const b = await createOrder({ db, body: body([negro(2)], 51000) });
   await expireReservations({ db, mp: noPayments, now: later(RESERVATION.checkout) });
   await createOrder({ db, body: body() });
-  await recordPayment({ db, payment: payment(b.orderId, { id: 222, transaction_amount: 51000 }) });
+  await recordPayment({ db, payment: payment(b.orderId, { id: "ORD222", total: 51000 }) });
   expect(await getOrder(b.orderId)).toMatchObject({ status: "approved", stockStatus: "missing" });
   expect((await getOrder(b.orderId)).reviewReason).toMatch(/sin stock/);
   expect(await stockOf()).toBe(1);
@@ -189,10 +197,20 @@ test("un pago en efectivo extiende la reserva", async () => {
 test("un rechazo posterior no desaprueba, y un segundo pago queda para revisar", async () => {
   const { orderId } = await createOrder({ db, body: body() });
   await recordPayment({ db, payment: payment(orderId) });
-  expect(await recordPayment({ db, payment: payment(orderId, { id: 5, status: "rejected" }) })).toBe("unchanged");
-  expect(await recordPayment({ db, payment: payment(orderId, { id: 6 }) })).toBe("review");
+  expect(await recordPayment({ db, payment: payment(orderId, { id: "ORD5", status: "rejected" }) })).toBe("unchanged");
+  expect(await recordPayment({ db, payment: payment(orderId, { id: "ORD6" }) })).toBe("review");
   expect(await recordPayment({ db, payment: payment(orderId, { status: "refunded" }) })).toBe("review");
-  expect(await getOrder(orderId)).toMatchObject({ status: "approved", mpPaymentId: "111" });
+  expect(await getOrder(orderId)).toMatchObject({ status: "approved", mpPaymentId: "ORD111" });
+});
+
+test("una devolución parcial queda para revisar, aunque el pago no se haya registrado antes", async () => {
+  const { orderId } = await createOrder({ db, body: body() });
+  const partial = payment(orderId, { status: "partially_refunded" });
+  expect(await recordPayment({ db, payment: partial })).toBe("approved");
+  expect((await getOrder(orderId)).reviewReason).toMatch(/una parte/);
+  expect(await recordPayment({ db, payment: partial })).toBe("review");
+  expect(await recordPayment({ db, payment: partial })).toBe("unchanged");
+  expect(await getOrder(orderId)).toMatchObject({ status: "approved", stockStatus: "sold" });
 });
 
 test("la transferencia aplica el 10% y espera 48 horas", async () => {
@@ -223,16 +241,16 @@ test("el webhook rechaza firmas inválidas y acepta la correcta", async () => {
   process.env.MP_ACCESS_TOKEN = "TEST-falso";
   const { default: webhook } = await import("../netlify/functions/mercadopago-webhook.mjs");
   const { orderId } = await createOrder({ db, body: body() });
-  const url = "https://t.test/api/mercadopago/webhook?source_news=webhooks&data.id=111&type=payment";
+  const url = "https://t.test/api/mercadopago/webhook?data.id=ORD111&type=order";
   const sign = (secret) => {
-    const v1 = createHmac("sha256", secret).update("id:111;request-id:req;ts:1700000000;").digest("hex");
+    const v1 = createHmac("sha256", secret).update("id:ord111;request-id:req;ts:1700000000;").digest("hex");
     return webhook(new Request(url, {
       method: "POST", headers: { "x-request-id": "req", "x-signature": `ts=1700000000,v1=${v1}` },
     }));
   };
   const realFetch = globalThis.fetch;
   vi.stubGlobal("fetch", async (input, init) =>
-    String(input?.url || input).includes("api.mercadopago.com") ? Response.json(payment(orderId)) : realFetch(input, init));
+    String(input?.url || input).includes("api.mercadopago.com") ? Response.json(mpOrder(orderId)) : realFetch(input, init));
 
   expect((await sign("otro")).status).toBe(401);
   expect(await getOrder(orderId)).toMatchObject({ status: "pending" });

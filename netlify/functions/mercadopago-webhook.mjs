@@ -2,16 +2,9 @@ import { InvalidWebhookSignatureError, WebhookSignatureValidator } from "mercado
 import { getDb } from "../lib/firebase.mjs";
 import { ApiError, handle } from "../lib/http.mjs";
 import { createMpClient } from "../lib/mercadopago.mjs";
-import { recordPayment } from "../lib/orders.mjs";
+import { syncPayment } from "../lib/orders.mjs";
 
-export default handle(async (req) => {
-  const params = new URL(req.url).searchParams;
-  const dataId = params.get("data.id");
-  if (params.get("type") !== "payment" || !dataId) return { result: "ignored" };
-
-  const secret = process.env.MP_WEBHOOK_SECRET;
-  if (!secret) throw new Error("Falta la variable MP_WEBHOOK_SECRET");
-
+const isSigned = (req, dataId, secret) => {
   try {
     WebhookSignatureValidator.validate({
       xSignature: req.headers.get("x-signature"),
@@ -19,20 +12,28 @@ export default handle(async (req) => {
       dataId,
       secret,
     });
+    return true;
   } catch (err) {
     if (!(err instanceof InvalidWebhookSignatureError)) throw err;
+    return false;
+  }
+};
+
+export default handle(async (req) => {
+  const params = new URL(req.url).searchParams;
+  const mpOrderId = params.get("data.id");
+  if (params.get("type") !== "order" || !/^[\w-]{1,100}$/.test(mpOrderId || "")) return { result: "ignored" };
+
+  const secret = process.env.MP_WEBHOOK_SECRET?.trim();
+  if (!secret) throw new Error("Falta la variable MP_WEBHOOK_SECRET");
+
+  // Mercado Pago firma los id con letras en minúsculas
+  if (![mpOrderId.toLowerCase(), mpOrderId].some((id) => isSigned(req, id, secret))) {
     throw new ApiError(401, "INVALID_SIGNATURE", "Firma inválida");
   }
 
-  // El aviso solo trae el id: el estado y el monto se le preguntan a Mercado Pago
-  let payment;
-  try {
-    payment = await createMpClient().getPayment(dataId);
-  } catch (err) {
-    if (err?.status !== 404) throw err;
-    return { result: "ignored" }; // la notificación de prueba del panel usa un pago que no existe
-  }
-  return { result: await recordPayment({ db: getDb(), payment }) };
+  // El aviso solo se usa para saber qué consultar: el estado y el monto se le preguntan a Mercado Pago
+  return { result: await syncPayment({ db: getDb(), mp: createMpClient(), mpOrderId }) };
 });
 
 export const config = { path: "/api/mercadopago/webhook", method: "POST" };

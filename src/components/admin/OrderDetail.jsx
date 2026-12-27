@@ -172,7 +172,7 @@ const OrderDetail = () => {
             <Divider borderColor="brand.sand" />
 
             <InfoRow label="Método de pago" value={PAYMENT_METHODS[order.paymentMethod] || "Sin elegir"} />
-            {order.mpPaymentId && <InfoRow label="ID Pago MP" value={order.mpPaymentId} />}
+            {order.mpPaymentId && <InfoRow label="Orden de Mercado Pago" value={order.mpPaymentId} />}
             {order.reviewReason && <InfoRow label="Revisar" value={order.reviewReason} />}
 
             <Divider borderColor="brand.sand" />

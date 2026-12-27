@@ -19,7 +19,7 @@ export default handle(async () => {
     check(async () => {
       const mp = createMpClient();
       const { tags } = await mp.getAccount();
-      await mp.checkCanCreatePreference();
+      await mp.checkCanCharge();
       return tags?.includes("test_user") ? "ok (cuenta de prueba)" : "ok";
     }),
   ]);
