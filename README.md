@@ -23,6 +23,7 @@ Está en `netlify/functions` y la lógica de pedidos, en `netlify/lib/orders.mjs
 | `POST /api/orders/:id/sync` | Consulta el pago al volver de Mercado Pago |
 | `POST /api/mercadopago/webhook` | Recibe los avisos de pago |
 | `POST /api/admin/orders/:id/status` | Cambia el estado desde el panel y ajusta el stock |
+| `GET /api/health` | Dice si las credenciales cargadas en Netlify funcionan, sin mostrar valores |
 | `expire-reservations` | Cada 10 minutos libera las reservas vencidas. Solo corre en el sitio publicado |
 
 El stock se reserva 1 hora al confirmar los datos, 48 horas con transferencia y 96 horas con un pago pendiente.
