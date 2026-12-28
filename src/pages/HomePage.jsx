@@ -24,7 +24,6 @@ const HomePage = () => {
   return (
     <>
       <HeroCarousel />
-      <TrustBanner />
       <ProductGrid
         products={products}
         loading={loading}
@@ -32,6 +31,7 @@ const HomePage = () => {
         title="Más vendidos"
         subtitle="🔥 Lo más elegido"
       />
+      <TrustBanner />
       <FeaturedProduct />
       <ReviewsSection />
       <CategoryBanner />
