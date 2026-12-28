@@ -10,7 +10,7 @@ const Layout = ({ children }) => {
     <Box minH="100vh" bg="brand.light">
       <TopBar />
       <Navbar />
-      <Box as="main" pt="96px">
+      <Box as="main" pt={{ base: "100px", lg: "110px" }}>
         {children}
       </Box>
       <Footer />
