@@ -259,19 +259,20 @@ test("el webhook rechaza firmas inválidas y acepta la correcta", async () => {
   vi.unstubAllGlobals();
 });
 
-test("el simulador de avisos, con un id inventado, recibe un 200", async () => {
+test.each(["order", "orders", "orders_v2"])("un aviso %s con un id inventado recibe un 200", async (type) => {
   vi.stubEnv("MP_WEBHOOK_SECRET", "secreto");
   vi.stubEnv("MP_ACCESS_TOKEN", "TEST-falso");
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const { default: webhook } = await import("../netlify/functions/mercadopago-webhook.mjs");
-  vi.stubGlobal("fetch", async () => Response.json({ message: "invalid order id" }, { status: 400 }));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: "invalid order id" }, { status: 400 })));
 
   const v1 = createHmac("sha256", "secreto").update("id:123456;request-id:req;ts:1700000000;").digest("hex");
-  const res = await webhook(new Request("https://t.test/api/mercadopago/webhook?data.id=123456&type=order", {
+  const res = await webhook(new Request(`https://t.test/api/mercadopago/webhook?data.id=123456&type=${type}`, {
     method: "POST", headers: { "x-request-id": "req", "x-signature": `ts=1700000000,v1=${v1}` },
   }));
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ result: "ignored" });
+  expect(fetch).toHaveBeenCalled();
 
   error.mockRestore();
   vi.unstubAllGlobals();

@@ -22,7 +22,9 @@ const isSigned = (req, dataId, secret) => {
 export default handle(async (req) => {
   const params = new URL(req.url).searchParams;
   const mpOrderId = params.get("data.id");
-  if (params.get("type") !== "order" || !/^[\w-]{1,100}$/.test(mpOrderId || "")) return { result: "ignored" };
+  // Según la página, la documentación nombra el evento "order", "orders" u "orders_v2"
+  const isOrder = /^orders?(_v2)?$/.test(params.get("type") || "");
+  if (!isOrder || !/^[\w-]{1,100}$/.test(mpOrderId || "")) return { result: "ignored" };
 
   const secret = process.env.MP_WEBHOOK_SECRET?.trim();
   if (!secret) throw new Error("Falta la variable MP_WEBHOOK_SECRET");
