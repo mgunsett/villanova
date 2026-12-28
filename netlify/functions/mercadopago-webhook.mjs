@@ -33,7 +33,13 @@ export default handle(async (req) => {
   }
 
   // El aviso solo se usa para saber qué consultar: el estado y el monto se le preguntan a Mercado Pago
-  return { result: await syncPayment({ db: getDb(), mp: createMpClient(), mpOrderId }) };
+  try {
+    return { result: await syncPayment({ db: getDb(), mp: createMpClient(), mpOrderId }) };
+  } catch (err) {
+    // El simulador del panel manda un id inventado, que Mercado Pago rechaza por formato
+    if (err.code !== "MP_REJECTED_400") throw err;
+    return { result: "ignored" };
+  }
 });
 
 export const config = { path: "/api/mercadopago/webhook", method: "POST" };
