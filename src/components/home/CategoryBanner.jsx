@@ -1,94 +1,40 @@
-import { useRef, useEffect } from "react";
-import { Box, SimpleGrid, VStack, Text, Image } from "@chakra-ui/react";
-import { useNavigate } from "react-router-dom";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { CATEGORIES } from "../../utils/categories";
+import { Box, Flex, Grid, Image, Text } from "@chakra-ui/react";
 import { ArrowRight } from "lucide-react";
-import sectionPants from "../../assets/section_pants.jpg";
-import sectionBuzo from "../../assets/section_buzo.jpg";
-import sectionRemeras from "../../assets/section_remeras.jpg";
-import sectionAccesorios from "../../assets/section_accesorios.jpg";
+import { Link } from "react-router-dom";
+import { useEntrada } from "../../hooks/useEntrada";
+import { CATEGORIES } from "../../utils/categories";
+import accesorios from "../../assets/section_accesorios.jpg";
+import camperas from "../../assets/section_buzo.jpg";
+import pantalones from "../../assets/section_pants.jpg";
+import remeras from "../../assets/section_remeras.jpg";
 
-gsap.registerPlugin(ScrollTrigger);
+const FOTOS = { remeras, pantalones, camperas, accesorios };
+// En las franjas de celular, el encuadre que deja ver la prenda.
+const ENCUADRE = { remeras: "50% 58%", pantalones: "50% 47%", camperas: "50% 32%", accesorios: "50% 38%" };
 
-const CAT_PLACEHOLDERS = {
-  remeras:    sectionRemeras,
-  pantalones: sectionPants,
-  camperas:   sectionBuzo,
-  accesorios: sectionAccesorios,
-};
-
+// Cuatro fotos en fila en compu, de a dos en tablet y en franjas una debajo de la otra en celular.
 const CategoryBanner = () => {
-  const ref   = useRef(null);
-  const cards = useRef([]);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(cards.current, { y: 50, opacity: 0 }, {
-        y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: "power3.out",
-        scrollTrigger: { trigger: ref.current, start: "top 75%" },
-      });
-    }, ref);
-    return () => ctx.revert();
-  }, []);
-
-  const navigate = useNavigate();
-
+  const ref = useEntrada(true);
   return (
-    <Box ref={ref} py={{ base: 16, md: 24 }} px={{ base: 4, md: 8 }} bg="brand.dark">
-      <VStack spacing={10} maxW="1200px" mx="auto">
-        <VStack spacing={2} textAlign="center">
-          <Text fontFamily="body" fontSize="xs" fontWeight={700} letterSpacing="0.3em" textTransform="uppercase" color="brand.sky">
-            Colecciones
-          </Text>
-          <Text fontFamily="heading" fontWeight={400} fontSize={{ base: "4xl", md: "5xl" }} color="brand.white" letterSpacing="0.03em">
-            Explorá por categoría
-          </Text>
-        </VStack>
-
-        <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} gap={4} w="100%">
-          {CATEGORIES.map((cat, i) => (
-            <Box
-              key={cat.slug}
-              ref={(el) => (cards.current[i] = el)}
-              position="relative"
-              overflow="hidden"
-              borderRadius="lg"
-              cursor="pointer"
-              role="group"
-              h={{ base: "140px", md: "360px" }}
-              onClick={() => navigate(`/categoria/${cat.slug}`)}
-            >
-              <Image
-                src={CAT_PLACEHOLDERS[cat.slug]}
-                alt={cat.label}
-                w="100%" h="100%"
-                objectFit="cover"    
-                transform="scale(1)"
-                _groupHover={{ transform: "scale(1.08)" }}
-                transition="transform 0.6s ease"
-              />
-              <Box position="absolute" inset={0} bgGradient="linear(to-t, rgba(0,0,0,0.75) 0%, transparent 50%)" />
-              <VStack position="absolute" bottom={5} left={5} align="flex-start" spacing={1}>
-                <Text fontFamily="heading" fontSize={{ base: "xl", md: "2xl" }} color="white" letterSpacing="0.05em">
-                  {cat.label}
-                </Text>
-                <Box
-                  display="flex" alignItems="center" gap={2}
-                  opacity={0} _groupHover={{ opacity: 1 }}
-                  transition="opacity 0.3s" color="brand.sky"
-                >
-                  <Text fontFamily="body" fontSize="xs" fontWeight={700} letterSpacing="0.15em" textTransform="uppercase">
-                    Ver todo
-                  </Text>
-                  <ArrowRight size={14} />
-                </Box>
-              </VStack>
+    <Box as="section" aria-label="Categorías" ref={ref} bg="brand.dark" py={{ base: 14, md: 20 }} px={{ base: 4, md: 8 }}>
+      <Box textAlign="center" mb={{ base: 7, md: 10 }}>
+        <Text fontSize={{ base: "14px", md: "16px" }} fontWeight={700} letterSpacing={{ base: "0.12em", md: "0.2em" }} textTransform="uppercase" color="brand.sky">Colecciones</Text>
+        <Text as="h2" fontFamily="heading" fontWeight={400} fontSize={{ base: "clamp(32px, 10vw, 44px)", md: "64px" }} lineHeight={0.95} letterSpacing="0.02em" color="white" mt={3}>Explorá por categoría</Text>
+      </Box>
+      <Grid templateColumns={{ base: "1fr", md: "1fr 1fr", lg: "repeat(4, 1fr)" }} gap={{ base: 3, md: 5 }} maxW="1300px" mx="auto">
+        {CATEGORIES.map((cat) => (
+          <Box key={cat.slug} data-entra>
+            <Box as={Link} to={`/categoria/${cat.slug}`} role="group" display="block" position="relative" h={{ base: "150px", md: "420px", xl: "460px" }} borderRadius="lg" overflow="hidden" _focusVisible={{ outline: "3px solid", outlineColor: "brand.sky", outlineOffset: "3px" }}>
+              <Image src={FOTOS[cat.slug]} alt="" w="100%" h="100%" objectFit="cover" objectPosition={{ base: ENCUADRE[cat.slug], md: "50% 50%" }} loading="lazy" transition="transform .6s cubic-bezier(.23,1,.32,1)" sx={{ "@media (hover: hover) and (prefers-reduced-motion: no-preference)": { "[role=group]:hover &": { transform: "scale(1.05)" } } }} />
+              <Box position="absolute" inset={0} bgGradient="linear(to-t, rgba(0,0,0,.8) 0%, transparent 55%)" />
+              <Flex position="absolute" left={{ base: 4, md: 5 }} right={{ base: 3, md: 5 }} bottom={{ base: 3, md: 5 }} align="center" justify="space-between" color="white">
+                <Text as="h3" fontFamily="heading" fontWeight={400} fontSize={{ base: "32px", md: "38px" }} lineHeight={1} letterSpacing="0.02em">{cat.label}</Text>
+                <Flex align="center" justify="center" boxSize={{ base: "36px", md: "44px" }} flexShrink={0} borderRadius="full" bg="white" color="brand.ocean" transition="background .2s, color .2s" _groupHover={{ bg: "brand.ocean", color: "white" }}><ArrowRight size={20} /></Flex>
+              </Flex>
             </Box>
-          ))}
-        </SimpleGrid>
-      </VStack>
+          </Box>
+        ))}
+      </Grid>
     </Box>
   );
 };
