@@ -1,162 +1,70 @@
-import { useRef, useEffect } from "react";
-import { Box, VStack, HStack, Text, SimpleGrid, Avatar } from "@chakra-ui/react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Star } from "lucide-react";
-
-gsap.registerPlugin(ScrollTrigger);
+import { Avatar, Box, Flex, IconButton, Text } from "@chakra-ui/react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useDeslizable } from "../../hooks/useDeslizable";
+import { useEntrada } from "../../hooks/useEntrada";
+import Estrellas from "./Estrellas";
 
 const REVIEWS = [
-  {
-    id: 1,
-    name: "Pablo G.",
-    avatar: "P",
-    rating: 4.5,
-    text: "Excelente calidad, llegó rapidísimo. Me lo puse el mismo día que llegó. ¡100% recomendado!",
-    product: "Remera Urban",
-  },
-  {
-    id: 2,
-    name: "Luciano M.",
-    avatar: "L",
-    rating: 5,
-    text: "Muy buena atención. El talle perfecto y las calidades excelentes, voy a volver a comprar.",
-    product: "Buzo Drop Invernal",
-  },
-  {
-    id: 3,
-    name: "Nico P.",
-    avatar: "N",
-    rating: 5,
-    text: "Me encantó todo. El empaque llegó perfecto y el producto superó mis expectativas.",
-    product: "Bermuda Streetwear",
-  },
-  {
-    id: 4,
-    name: "Matías R.",
-    avatar: "M",
-    rating: 5,
-    text: "Primera vez que compro online ropa y no me arrepentí. Stock real, talle correcto. Muchísimas gracias chicos!",
-    product: "Campera Invierno",
-  },
+  { id: 1, name: "Pablo G.", rating: 4.5, product: "Remera Urban", text: "Excelente calidad, llegó rapidísimo. Me lo puse el mismo día que llegó. ¡100% recomendado!" },
+  { id: 2, name: "Luciano M.", rating: 5, product: "Buzo Drop Invernal", text: "Muy buena atención. El talle perfecto y las calidades excelentes, voy a volver a comprar." },
+  { id: 3, name: "Nico P.", rating: 5, product: "Bermuda Streetwear", text: "Me encantó todo. El empaque llegó perfecto y el producto superó mis expectativas." },
+  { id: 4, name: "Matías R.", rating: 5, product: "Campera Invierno", text: "Primera vez que compro online ropa y no me arrepentí. Stock real, talle correcto. Muchísimas gracias chicos!" },
 ];
 
-const StarRating = ({ count = 5 }) => (
-  <HStack spacing={0.5}>
-    {Array.from({ length: count }).map((_, i) => (
-      <Star key={i} size={14} fill="#F59E0B" color="#F59E0B" />
-    ))}
-  </HStack>
+// El promedio sale de las reseñas que se muestran.
+const promedio = REVIEWS.reduce((total, r) => total + r.rating, 0) / REVIEWS.length;
+
+const Tarjeta = ({ review }) => (
+  <Flex as="li" data-entra direction="column" flex={{ base: "0 0 86%", sm: "0 0 340px", md: "none" }} bg="white" borderRadius="xl" border="1px solid" borderColor="brand.sand" boxShadow="sm" p={{ base: 5, md: 6 }} sx={{ scrollSnapAlign: "start" }}>
+    <Estrellas valor={review.rating} size={20} />
+    <Text as="blockquote" fontSize="17px" fontStyle="italic" lineHeight={1.6} color="brand.dark" mt={4} mb={6}>“{review.text}”</Text>
+    <Flex align="center" gap={3} mt="auto">
+      <Avatar name={review.name} boxSize="44px" bg="brand.ocean" color="white" fontWeight={700} aria-hidden />
+      <Box>
+        <Text fontWeight={700} fontSize="16px" color="brand.dark">{review.name}</Text>
+        <Text fontSize="15px" color="brand.muted">{review.product}</Text>
+      </Box>
+    </Flex>
+  </Flex>
 );
 
-const ReviewCard = ({ review, cardRef }) => (
-  <Box
-    ref={cardRef}
-    bg="brand.white"
-    borderRadius="xl"
-    p={{ base: 5, md: 6 }}
-    border="1px solid"
-    borderColor="brand.sand"
-    boxShadow="sm"
-    _hover={{ boxShadow: "md", transform: "translateY(-3px)" }}
-    transition="all 0.3s"
-  >
-    <VStack align="flex-start" spacing={3}>
-      <StarRating count={review.rating} />
-      <Text fontFamily="body" fontSize="sm" color="brand.dark" lineHeight={1.7} fontStyle="italic">
-        "{review.text}"
-      </Text>
-      <HStack spacing={3}>
-        <Avatar
-          size="sm"
-          name={review.name}
-          bg="brand.ocean"
-          color="white"
-          fontSize="xs"
-          fontWeight={700}
-        />
-        <VStack align="flex-start" spacing={0}>
-          <Text fontFamily="body" fontWeight={700} fontSize="sm" color="brand.dark">
-            {review.name}
-          </Text>
-          <Text fontFamily="body" fontSize="2xs" color="brand.muted">
-            {review.product}
-          </Text>
-        </VStack>
-      </HStack>
-    </VStack>
-  </Box>
+const Flecha = (props) => (
+  <IconButton
+    variant="outline" minW="44px" h="44px" borderRadius="full" bg="white" borderColor="brand.ocean" color="brand.ocean"
+    _hover={{}} _active={{ transform: "scale(.96)" }} _disabled={{ opacity: 0.4, cursor: "default" }} _focusVisible={{ boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" }} transition="transform .16s, opacity .2s"
+    {...props}
+  />
 );
 
 const ReviewsSection = () => {
-  const sectionRef = useRef(null);
-  const cardsRef   = useRef([]);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        cardsRef.current,
-        { y: 40, opacity: 0 },
-        {
-          y: 0, opacity: 1, duration: 0.6, stagger: 0.12, ease: "power3.out",
-          scrollTrigger: { trigger: sectionRef.current, start: "top 80%" },
-        }
-      );
-    }, sectionRef);
-    return () => ctx.revert();
-  }, []);
+  const ref = useEntrada(true);
+  const { ref: listaRef, medir, mover, inicio, fin } = useDeslizable();
 
   return (
-    <Box
-      ref={sectionRef}
-      py={{ base: 16, md: 20 }}
-      px={{ base: 4, md: 8 }}
-      bg="brand.light"
-    >
-      <VStack spacing={2} textAlign="center" mb={10}>
-        <Text
-          fontFamily="body"
-          fontSize="xs"
-          fontWeight={700}
-          letterSpacing="0.3em"
-          textTransform="uppercase"
-          color="brand.ocean"
-        >
-          Lo que dicen nuestros clientes
-        </Text>
-        <Text
-          fontFamily="heading"
-          fontWeight={400}
-          fontSize={{ base: "3xl", md: "4xl" }}
-          color="brand.dark"
-          letterSpacing="0.03em"
-        >
-          +500 clientes satisfechos
-        </Text>
-        <HStack justify="center" spacing={1} pt={1}>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Star key={i} size={18} fill="#F59E0B" color="#F59E0B" />
-          ))}
-          <Text fontFamily="body" fontSize="sm" color="brand.muted" fontWeight={600} ml={2}>
-            4.9 / 5 promedio
-          </Text>
-        </HStack>
-      </VStack>
+    <Box as="section" aria-label="Reseñas" ref={ref} bg="brand.light" py={{ base: 14, md: 20 }} overflow="hidden">
+      <Box textAlign="center" px={4} mb={{ base: 7, md: 10 }}>
+        <Text fontSize={{ base: "14px", md: "16px" }} fontWeight={700} letterSpacing={{ base: "0.12em", md: "0.2em" }} textTransform="uppercase" color="brand.ocean">Lo que dicen nuestros clientes</Text>
+        <Text as="h2" fontFamily="heading" fontWeight={400} fontSize={{ base: "46px", md: "64px" }} lineHeight={0.95} letterSpacing="0.02em" color="brand.dark" mt={3}>+500 clientes satisfechos</Text>
+        <Flex align="center" justify="center" flexWrap="wrap" columnGap={3} rowGap={1} mt={4}>
+          <Estrellas valor={promedio} size={24} />
+          <Text fontSize="17px" fontWeight={600} color="brand.dark">{promedio.toLocaleString("es-AR", { maximumFractionDigits: 1 })} de 5 en {REVIEWS.length} reseñas</Text>
+        </Flex>
+      </Box>
 
-      <SimpleGrid
-        columns={{ base: 1, sm: 2, lg: 4 }}
-        gap={{ base: 4, md: 6 }}
-        maxW="1300px"
-        mx="auto"
+      {/* En celular se deslizan; desde tablet van en grilla */}
+      <Box
+        as="ul" ref={listaRef} onScroll={medir} listStyleType="none" position="relative"
+        display={{ base: "flex", md: "grid" }} gridTemplateColumns={{ md: "1fr 1fr", xl: "repeat(4, 1fr)" }} gap={{ base: 3, md: 6 }}
+        maxW={{ md: "1364px" }} mx="auto" px={{ base: 4, md: 8 }} pb={2} overflowX={{ base: "auto", md: "visible" }}
+        sx={{ scrollSnapType: "x mandatory", scrollPaddingInline: "16px", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}
       >
-        {REVIEWS.map((review, i) => (
-          <ReviewCard
-            key={review.id}
-            review={review}
-            cardRef={(el) => (cardsRef.current[i] = el)}
-          />
-        ))}
-      </SimpleGrid>
+        {REVIEWS.map((review) => <Tarjeta key={review.id} review={review} />)}
+      </Box>
+
+      <Flex display={{ base: "flex", md: "none" }} justify="center" gap={3} mt={4}>
+        <Flecha icon={<ChevronLeft size={20} />} aria-label="Reseña anterior" isDisabled={inicio} onClick={() => mover(-1)} />
+        <Flecha icon={<ChevronRight size={20} />} aria-label="Reseña siguiente" isDisabled={fin} onClick={() => mover(1)} />
+      </Flex>
     </Box>
   );
 };
