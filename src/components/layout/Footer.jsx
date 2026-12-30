@@ -1,123 +1,74 @@
-import {
-  Box, Grid, VStack, HStack, Text, Link, Divider, Flex, Image
-} from "@chakra-ui/react";
+import { Box, Flex, Grid, Image, Text } from "@chakra-ui/react";
 import { Link as RouterLink } from "react-router-dom";
-import Logo from "../ui/Logo";
-import { SOCIAL_LINKS} from "../../utils/constants";
+import { FaFacebookF, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa6";
+import { LiaLaptopCodeSolid } from "react-icons/lia";
 import { CATEGORIES } from "../../utils/categories";
+import { SOCIAL_LINKS } from "../../utils/constants";
 import { STORE_WHATSAPP } from "../../utils/phone";
-import logoVilanova2 from "../../assets/logo_vilanova2.svg";
-import { LiaLaptopCodeSolid, LiaWhatsapp, LiaFacebookF, LiaInstagram  } from "react-icons/lia";
+import marca from "../../assets/logo_villanova.webp";
+import logo from "../../assets/logo_vilanova2.svg";
 
-const Footer = () => {
-  const year = new Date().getFullYear();
+const COLUMNAS = [
+  { titulo: "Tienda", links: CATEGORIES.map((c) => ({ label: c.label, to: `/categoria/${c.slug}` })) },
+  { titulo: "Información", links: [{ label: "¿Cómo comprar?", to: "/como-comprar" }, { label: "Mi cuenta", to: "/mi-cuenta" }] },
+];
 
-  return (
-    <Box bg="brand.dark" color="brand.sand" pt={16} pb={28} px={{ base: 6, md: 12 }}>
-      <Grid
-        templateColumns={{ base: "1fr", md: "2fr 1fr 1fr" }}
-        gap={10}
-        maxW="1200px"
-        mx="auto"
-        mb={10}
-      >
-        {/* Marca */}
-        <VStack align="flex-start" spacing={4}>
-          <Image src={logoVilanova2} alt="Vilanova Logo" w={'80px'}  />
-          <HStack spacing={3} pt={2}>
-            {[
-              { href: SOCIAL_LINKS.instagram, Icon: LiaInstagram },
-              { href: SOCIAL_LINKS.facebook,  Icon: LiaFacebookF  },
-              { href: `https://wa.me/${STORE_WHATSAPP}`, Icon: LiaWhatsapp },
-            ].map(({ href, Icon }) => (
-              <Link key={href} href={href} isExternal>
-                <Flex
-                  w="36px" h="36px"
-                  borderRadius="full"
-                  border="2px solid rgba(255,255,255,0.15)"
-                  align="center" justify="center"
-                  color="rgba(255,255,255,0.5)"
-                  _hover={{ color: "brand.sky", borderColor: "brand.sky" }}
-                  transition="all 0.2s"
-                >
-                  <Icon size={20} />
-                </Flex>
-              </Link>
-            ))}
-          </HStack>
-        </VStack>
+const REDES = [
+  { nombre: "Instagram", href: SOCIAL_LINKS.instagram, Icono: FaInstagram },
+  { nombre: "TikTok", href: SOCIAL_LINKS.tiktok, Icono: FaTiktok },
+  { nombre: "Facebook", href: SOCIAL_LINKS.facebook, Icono: FaFacebookF },
+  { nombre: "WhatsApp", href: `https://wa.me/${STORE_WHATSAPP}`, Icono: FaWhatsapp },
+];
 
-        {/* Categorías */}
-        <VStack align="flex-start" spacing={3}>
-          <Text fontFamily="body" fontSize="xs" fontWeight={700} letterSpacing="0.25em" textTransform="uppercase" color="brand.sky" mb={1}>
-            Tienda
-          </Text>
-          {CATEGORIES.map((cat) => (
-            <Link
-              key={cat.slug}
-              as={RouterLink}
-              to={`/categoria/${cat.slug}`}
-              fontFamily="body"
-              fontSize="sm"
-              color="rgba(255,255,255,0.5)"
-              _hover={{ color: "brand.white" }}
-              transition="color 0.2s"
-            >
-              {cat.label}
-            </Link>
-          ))}
-        </VStack>
+const foco = { boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" };
 
-        {/* Info */}
-        <VStack align="flex-start" spacing={3}>
-          <Text fontFamily="body" fontSize="xs" fontWeight={700} letterSpacing="0.25em" textTransform="uppercase" color="brand.sky" mb={1}>
-            Información
-          </Text>
-          {[
-            { label: "¿Cómo comprar?", to: "/como-comprar" },
-            { label: "Mi cuenta",       to: "/mi-cuenta"    },
-          ].map((item) => (
-            <Link
-              key={item.to}
-              as={RouterLink}
-              to={item.to}
-              fontFamily="body"
-              fontSize="sm"
-              color="rgba(255,255,255,0.5)"
-              _hover={{ color: "brand.white" }}
-              transition="color 0.2s"
-            >
-              {item.label}
-            </Link>
-          ))}
-          <Text fontFamily="body" fontSize="sm" color="rgba(255,255,255,0.5)">
-            Santa Fe, Argentina
-          </Text>
-          
-        </VStack>
+const Enlace = (props) => <Box as={RouterLink} display="inline-flex" alignItems="center" minH="44px" fontSize="17px" borderRadius="sm" transition="color .2s" _hover={{ color: "brand.sky" }} _focusVisible={foco} {...props} />;
+
+const Red = ({ red, ...props }) => (
+  <Box as="a" href={red.href} target="_blank" rel="noopener noreferrer" aria-label={red.nombre} display="flex" alignItems="center" justifyContent="center" boxSize="48px" borderRadius="full" border="2px solid" borderColor="rgba(255,255,255,.35)" color="white" transition="background .2s, border-color .2s, color .2s" _hover={{ bg: "white", borderColor: "white", color: "brand.ocean" }} _focusVisible={foco} {...props}>
+    <red.Icono size={21} />
+  </Box>
+);
+
+const Firma = () => (
+  <Box as="span" display="inline-flex" alignItems="center" gap={1}>
+    Desarrollo web:{" "}
+    <Box as="a" href="https://matiasgunsett.netlify.app/" target="_blank" rel="noopener noreferrer" display="inline-flex" alignItems="center" gap={1} minH="44px" fontWeight={600} color="#E8D5A3" _hover={{ textDecoration: "underline" }} _focusVisible={foco}>Matias Gunsett <LiaLaptopCodeSolid size={20} /></Box>
+  </Box>
+);
+
+// El logo se usa como máscara, así queda de un solo color sobre el negro.
+const LogoDeFondo = () => (
+  <Box
+    aria-hidden position="absolute" pointerEvents="none" bg="brand.ocean" opacity={0.34} filter={{ base: "blur(2px)", md: "blur(3px)" }}
+    left="50%" top={{ base: "46%", md: "50%" }} transform="translate(-50%, -50%)" w={{ base: "125%", md: "92%", lg: "min(56%, 720px)" }}
+    sx={{ aspectRatio: "585 / 373", maskImage: `url(${marca})`, maskSize: "contain", maskRepeat: "no-repeat", maskPosition: "center", WebkitMaskImage: `url(${marca})`, WebkitMaskSize: "contain", WebkitMaskRepeat: "no-repeat", WebkitMaskPosition: "center" }}
+  />
+);
+
+const Footer = () => (
+  <Box as="footer" position="relative" overflow="hidden" bg="brand.dark" color="white" pt={{ base: 12, md: 16 }} pb={{ base: 28, xl: 14 }} px={{ base: 4, md: 8 }}>
+    <LogoDeFondo />
+    <Box position="relative" maxW="1300px" mx="auto">
+      <Grid templateColumns={{ base: "1fr 1fr", md: "2fr 1fr 1fr" }} columnGap={6} rowGap={10}>
+        <Box gridColumn={{ base: "1 / -1", md: "auto" }}>
+          <Image src={logo} alt="Vilanova Surf & Skate" w={{ base: "110px", md: "130px" }} />
+          <Text fontSize="17px" lineHeight={1.6} mt={4} maxW="34ch">Indumentaria surf y skate. Santa Fe, Argentina.</Text>
+          <Flex gap={3} mt={5}>{REDES.map((r) => <Red key={r.nombre} red={r} />)}</Flex>
+        </Box>
+        {COLUMNAS.map((c) => (
+          <Box key={c.titulo}>
+            <Text as="h2" fontFamily="heading" fontWeight={400} fontSize={{ base: "28px", md: "32px" }} lineHeight={1} letterSpacing="0.02em" color="brand.sky" mb={2}>{c.titulo}</Text>
+            <Box as="ul" listStyleType="none">{c.links.map((l) => <li key={l.to}><Enlace to={l.to}>{l.label}</Enlace></li>)}</Box>
+          </Box>
+        ))}
       </Grid>
-
-      <Divider borderColor="rgba(255,255,255,0.08)" mb={6} />
-
-      <Flex maxW="1200px" mx="auto" justify="space-between" align="center" wrap="wrap" gap={3}>
-        <Text fontFamily="body" fontSize="xs" color="rgba(255,255,255,0.3)" letterSpacing="0.05em">
-          © {year} VILANOVA Surf & Skate. Todos los derechos reservados.
-        </Text>
-        <Text fontSize="12px" color="rgba(255,255,255,0.3)" letterSpacing="0.05em">
-          Desarrollo Web -{' '}
-          <Link
-            href="https://matiasgunsett.netlify.app/"
-            isExternal
-            color="#2D5A47"
-            _hover={{ borderColor: '#e8d5a370', color: '#e8d5a380' }}
-            transition="color 0.3s"
-          >
-            Matias Gunsett <LiaLaptopCodeSolid style={{ marginLeft: '4px', display: 'inline-block', verticalAlign: 'middle', fontSize: '20px', color: '#E8D5A3' }} />
-          </Link>
-        </Text>
+      <Flex direction={{ base: "column", md: "row" }} align={{ md: "center" }} columnGap={8} borderTop="1px solid" borderColor="rgba(255,255,255,.18)" mt={{ base: 9, md: 12 }} pt={{ base: 4, md: 5 }} fontSize="15px" color="#C9D1DA">
+        <Text>© {new Date().getFullYear()} Vilanova Surf & Skate. Todos los derechos reservados.</Text>
+        <Firma />
       </Flex>
     </Box>
-  );
-};
+  </Box>
+);
 
 export default Footer;
