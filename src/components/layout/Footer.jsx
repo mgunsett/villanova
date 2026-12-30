@@ -40,8 +40,8 @@ const Firma = () => (
 // El logo se usa como máscara, así queda de un solo color sobre el negro.
 const LogoDeFondo = () => (
   <Box
-    aria-hidden position="absolute" pointerEvents="none" bg="brand.ocean" opacity={0.34} filter={{ base: "blur(2px)", md: "blur(3px)" }}
-    left="50%" top={{ base: "46%", md: "50%" }} transform="translate(-50%, -50%)" w={{ base: "125%", md: "92%", lg: "min(56%, 720px)" }}
+    aria-hidden position="absolute" pointerEvents="none" bg="whiteAlpha.900" opacity={0.07} filter={{ base: "blur(2px)", md: "blur(3px)" }}
+    right={{ base: "-32%", md: "-14%", lg: "-8%" }} bottom={{ base: "-6%", md: "-16%", lg: "-24%" }} w={{ base: "125%", md: "88%", lg: "min(68%, 960px)" }}
     sx={{ aspectRatio: "585 / 373", maskImage: `url(${marca})`, maskSize: "contain", maskRepeat: "no-repeat", maskPosition: "center", WebkitMaskImage: `url(${marca})`, WebkitMaskSize: "contain", WebkitMaskRepeat: "no-repeat", WebkitMaskPosition: "center" }}
   />
 );
