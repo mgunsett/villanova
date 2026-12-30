@@ -1,11 +1,11 @@
 import { collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "./config";
-import { normalizeProduct } from "./products";
 import {
   DEFAULT_COLOR_KEY,
   applyVariantEdits,
   buildInventoryPayload,
 } from "../../utils/inventory";
+import { normalizeProduct } from "../../utils/products";
 
 const readProduct = async (transaction, ref) => {
   const snap = await transaction.get(ref);

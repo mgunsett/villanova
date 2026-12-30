@@ -1,19 +1,7 @@
-import {
-  collection, doc, getDocs, addDoc, updateDoc,
-  query, where, orderBy, serverTimestamp,
-} from "firebase/firestore";
+import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { db } from "./config";
 
 const ORDERS_COL = "orders";
-
-export const createOrder = async (orderData) => {
-  return addDoc(collection(db, ORDERS_COL), {
-    ...orderData,
-    status: "pending",
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-};
 
 export const getOrders = async (filters = {}) => {
   const constraints = [];
@@ -23,11 +11,4 @@ export const getOrders = async (filters = {}) => {
 
   const snap = await getDocs(query(collection(db, ORDERS_COL), ...constraints));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-};
-
-export const updateOrderStatus = async (id, status) => {
-  return updateDoc(doc(db, ORDERS_COL, id), {
-    status,
-    updatedAt: serverTimestamp(),
-  });
 };

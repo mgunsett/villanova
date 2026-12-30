@@ -1,39 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import {
   VStack, SimpleGrid, Input, Select, FormControl, FormLabel,
   FormErrorMessage, Text, Box, HStack,
 } from "@chakra-ui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { SHIPPING_COSTS, NEARBY_CITIES } from "../../utils/constants";
+import { checkoutSchema } from "../../utils/checkoutSchema";
+import { getShippingCost, isNearbyCity } from "../../utils/shipping";
 import { formatPrice } from "../../utils/formatters";
-
-const schema = z.object({
-  shippingMethod: z.enum(["local", "delivery"]),
-  name:     z.string().min(2, "Nombre requerido"),
-  lastName: z.string().min(2, "Apellido requerido"),
-  dni:      z.string().regex(/^\d{7,9}$/, "DNI inválido"),
-  email:    z.string().email("Email inválido"),
-  phone:    z.string().min(8, "Teléfono requerido"),
-  address:  z.string().optional().default(""),
-  city:     z.string().optional().default(""),
-  province: z.string().optional().default(""),
-  zip:      z.string().optional().default(""),
-}).superRefine((data, ctx) => {
-  if (data.shippingMethod === "delivery") {
-    if (!data.address || data.address.length < 5)
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["address"], message: "Dirección requerida" });
-    if (!data.city || data.city.length < 2)
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["city"], message: "Ciudad requerida" });
-    if (!data.province || data.province.length < 2)
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["province"], message: "Provincia requerida" });
-    if (!data.zip || data.zip.length < 4)
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["zip"], message: "Código postal requerido" });
-  }
-});
-
-export { schema };
 
 const fieldStyle = {
   bg: "brand.white",
@@ -56,9 +30,6 @@ const PROVINCES = [
   "San Luis","Santa Cruz","Santa Fe","Santiago del Estero","Tierra del Fuego","Tucumán",
 ];
 
-const normalizeCity = (str) =>
-  str.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
 const DELIVERY_OPTIONS = [
   { value: "local",    label: "Retiro por local",  sub: "Gratis" },
   { value: "delivery", label: "Envío a domicilio", sub: "Se calcula según ciudad" },
@@ -72,19 +43,14 @@ const CheckoutForm = ({ onSubmit, defaultValues, onShippingChange }) => {
     watch,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(checkoutSchema),
     defaultValues: { shippingMethod: "local", ...defaultValues },
   });
 
   const shippingMethod = watch("shippingMethod");
   const city = watch("city", "");
 
-  const shippingCost = useMemo(() => {
-    if (shippingMethod === "local") return 0;
-    return NEARBY_CITIES.includes(normalizeCity(city || ""))
-      ? SHIPPING_COSTS.nearby
-      : SHIPPING_COSTS.far;
-  }, [shippingMethod, city]);
+  const shippingCost = getShippingCost(shippingMethod, city);
 
   useEffect(() => {
     onShippingChange?.(shippingMethod, shippingCost);
@@ -240,7 +206,7 @@ const CheckoutForm = ({ onSubmit, defaultValues, onShippingChange }) => {
               <Box mt={3} p={3} borderRadius="md" bg="brand.beige" border="0.5px solid rgba(160,120,90,0.2)">
                 <HStack justify="space-between">
                   <Text fontFamily="body" fontSize="xs" color="brand.muted">
-                    {NEARBY_CITIES.includes(normalizeCity(city))
+                    {isNearbyCity(city)
                       ? "🚚 Envío cercano (Santa Fe y alrededores)"
                       : "🚚 Envío a todo el país"
                     }

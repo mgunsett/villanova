@@ -1,16 +1,50 @@
-# React + Vite
+# Vilanova
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Tienda online en React + Vite, con Firebase y Mercado Pago. Se publica en Netlify.
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+npm run dev            # solo la tienda
+npx netlify dev        # tienda y backend, con las variables cargadas en Netlify
+npm run test:backend   # pruebas del backend en el emulador de Firestore (requiere Java)
+```
 
-## React Compiler
+## Backend
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Está en `netlify/functions` y la lógica de pedidos, en `netlify/lib/orders.mjs`.
 
-## Expanding the ESLint configuration
+| Ruta | Qué hace |
+| --- | --- |
+| `POST /api/orders` | Calcula precios, reserva el stock y crea la orden |
+| `POST /api/orders/:id/checkout` | Crea la orden de cobro en Mercado Pago (API de Orders) |
+| `POST /api/orders/:id/transfer` | Pasa la orden a transferencia, con el 10% de descuento |
+| `POST /api/orders/:id/sync` | Consulta el pago al volver de Mercado Pago |
+| `POST /api/mercadopago/webhook` | Recibe los avisos de pago |
+| `POST /api/admin/orders/:id/status` | Cambia el estado desde el panel y ajusta el stock |
+| `GET /api/health` | Dice si las credenciales cargadas en Netlify funcionan, sin mostrar valores |
+| `expire-reservations` | Cada 10 minutos libera las reservas vencidas. Solo corre en el sitio publicado |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+El stock se reserva 1 hora al confirmar los datos, 48 horas con transferencia y 96 horas con un pago pendiente.
+
+### Variables en Netlify
+
+Se cargan en Project configuration > Environment variables. Las tres primeras son secretas: no van en `.env` ni con el prefijo `VITE_`.
+
+| Variable | De dónde sale |
+| --- | --- |
+| `MP_ACCESS_TOKEN` | Mercado Pago > Tus integraciones > Credenciales |
+| `MP_WEBHOOK_SECRET` | Mercado Pago > Tus integraciones > Webhooks. La clave se genera al guardar la configuración |
+| `FIREBASE_SERVICE_ACCOUNT` | Firebase > Configuración del proyecto > Cuentas de servicio. El JSON completo o en base64 |
+| `VITE_MERCADOPAGO_PUBLIC_KEY` | Mercado Pago > Tus integraciones > Credenciales |
+
+Los cambios en estas variables se aplican recién en el siguiente deploy.
+
+En Webhooks > Configurar notificaciones va la URL del sitio terminada en `/api/mercadopago/webhook`, con el evento **Order (Mercado Pago)**. El modo de pruebas usa la URL de la vista previa y el productivo la del sitio publicado.
+
+Para comprobarlas, abrir `/api/health`. Si Mercado Pago responde `403: At least one policy returned UNAUTHORIZED`, bloqueó la cuenta de esas credenciales.
+
+### Reglas de Firestore
+
+`firestore.rules` no permite crear ni modificar órdenes desde el navegador. Hay que publicarlas junto con este backend: antes, la versión anterior de la tienda dejaría de registrar pedidos.

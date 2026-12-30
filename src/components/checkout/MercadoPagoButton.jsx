@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { Box, Button, Text, Spinner, VStack } from "@chakra-ui/react";
 import { initMercadoPago, Wallet } from "@mercadopago/sdk-react";
+import { createCheckout } from "../../services/api";
 
 const MP_PUBLIC_KEY = import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY;
 
 let mpInitialized = false;
 
 const MercadoPagoButton = ({ orderData, disabled }) => {
-  const [preferenceId, setPreferenceId] = useState(null);
+  const [checkout, setCheckout] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -22,43 +23,24 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
   useEffect(() => {
     if (!orderData || disabled) return;
 
-    const createPreference = async () => {
+    let cancelled = false;
+
+    const loadCheckout = async () => {
       setLoading(true);
       setError(null);
       try {
-        const apiUrl = import.meta.env.VITE_API_URL;
-        const res = await fetch(`${apiUrl}/create-preference`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderId: orderData.orderId,
-            items: orderData.items.map((i) => ({
-              title: `${i.name}${i.size ? ` - Talle ${i.size}` : ""}${i.color ? ` - Color ${i.color}` : ""}`,
-              unit_price: i.price,
-              quantity: i.quantity,
-              picture_url: i.image,
-            })),
-            payer: {
-              name: orderData.payer?.name,
-              surname: orderData.payer?.lastName,
-              email: orderData.payer?.email,
-              identification: { type: "DNI", number: orderData.payer?.dni },
-            },
-          }),
-        });
-
-        if (!res.ok) throw new Error("Error al crear preferencia");
-        const data = await res.json();
-        setPreferenceId(data.preferenceId || data.id);
+        const data = await createCheckout(orderData);
+        if (!cancelled) setCheckout(data);
       } catch (err) {
-        console.error("MercadoPago preference error:", err);
-        setError("No se pudo conectar con MercadoPago. Intentá de nuevo.");
+        console.error("MercadoPago checkout error:", err.code, err.detail, err);
+        if (!cancelled) setError(err.message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    createPreference();
+    loadCheckout();
+    return () => { cancelled = true; };
   }, [orderData, disabled, attempt]);
 
   if (!MP_PUBLIC_KEY) return null;
@@ -96,10 +78,10 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
           </Button>
         )}
 
-        {preferenceId && (
+        {checkout && (
           <Box id="wallet_container">
             <Wallet
-              initialization={{ preferenceId, redirectMode: "self" }}
+              initialization={{ orderId: checkout.mpOrderId, clientToken: checkout.clientToken, redirectMode: "self" }}
               customization={{ visual: { buttonBackground: "black", borderRadius: "8px" } }}
             />
           </Box>

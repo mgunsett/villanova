@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Netlify y emulador de Firebase
+.netlify
+*-debug.log
