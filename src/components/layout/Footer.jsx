@@ -13,7 +13,7 @@ const Footer = () => {
   const year = new Date().getFullYear();
 
   return (
-    <Box bg="brand.dark" color="brand.sand" py={16} px={{ base: 6, md: 12 }}>
+    <Box bg="brand.dark" color="brand.sand" pt={16} pb={28} px={{ base: 6, md: 12 }}>
       <Grid
         templateColumns={{ base: "1fr", md: "2fr 1fr 1fr" }}
         gap={10}

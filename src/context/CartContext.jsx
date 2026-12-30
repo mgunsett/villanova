@@ -4,6 +4,7 @@ import { getSizeStock, getVariantStock, hasExplicitColorStock } from "../utils/i
 import { getProductById } from "../services/firebase/products";
 import { withOwnReservation } from "../utils/lastOrder";
 import { getProductPrice } from "../utils/products";
+import { getSizeLabel } from "../utils/constants";
 
 const CartContext = createContext(null);
 
@@ -177,7 +178,7 @@ export const CartProvider = ({ children }) => {
     }
 
     dispatch({ type: "ADD_ITEM", payload: { product, size, color, quantity } });
-    const variantLabel = color ? `Talle ${size} · Color ${color}` : `Talle ${size}`;
+    const variantLabel = color ? `Talle ${getSizeLabel(size)} · Color ${color}` : `Talle ${getSizeLabel(size)}`;
     toast.success(`${product.name} (${variantLabel}) agregado al carrito`);
   }, [state.items]);
 

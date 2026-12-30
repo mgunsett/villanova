@@ -1,108 +1,62 @@
-import { useRef, useEffect } from "react";
-import { Box, VStack, HStack, Text, SimpleGrid, Image, Link, Flex } from "@chakra-ui/react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { Box, Flex, Grid, Image, Text } from "@chakra-ui/react";
+import { FaInstagram } from "react-icons/fa6";
+import { useEntrada } from "../../hooks/useEntrada";
 import { SOCIAL_LINKS } from "../../utils/constants";
+import surfista from "../../assets/hero-surfista.webp";
+import tabla from "../../assets/hero-tabla.webp";
+import local from "../../assets/local-3.webp";
+import gorra from "../../assets/section_accesorios.jpg";
+import remera from "../../assets/section_remeras.jpg";
 
-gsap.registerPlugin(ScrollTrigger);
+// Fotos de la marca. Se pueden reemplazar por publicaciones reales de Instagram.
+const FOTOS = [
+  { src: surfista, pos: "62% 25%" },
+  { src: remera, pos: "50% 55%" },
+  { src: tabla, pos: "44% 50%" },
+  { src: local, pos: "50% 40%" },
+  { src: gorra, pos: "50% 35%" },
+];
+// "https://www.instagram.com/vilanova.sf/" => "@vilanova.sf"
+const usuario = `@${SOCIAL_LINKS.instagram.split("/").filter(Boolean).pop()}`;
+const enlace = { as: "a", href: SOCIAL_LINKS.instagram, target: "_blank", rel: "noopener noreferrer" };
+const foco = { boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" };
 
-const InstagramIcon = ({ size = 18, strokeWidth = 1.5, ...props }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...props}>
-    <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><circle cx="12" cy="12" r="5"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.51"/>
-  </svg>
+const Foto = ({ foto, n, ...props }) => (
+  <Box data-entra {...props}>
+    <Box {...enlace} aria-label={`Ver el Instagram de Vilanova, foto ${n}`} role="group" display="block" position="relative" h="100%" borderRadius="lg" overflow="hidden" _focusVisible={{ outline: "3px solid", outlineColor: "brand.sky", outlineOffset: "3px" }}>
+      <Image src={foto.src} alt="" w="100%" h="100%" objectFit="cover" objectPosition={foto.pos} loading="lazy" />
+      <Flex position="absolute" inset={0} align="center" justify="center" bg="rgba(13,71,161,.72)" color="white" opacity={0} transition="opacity .2s ease" sx={{ "@media (hover: hover)": { "[role=group]:hover &": { opacity: 1 } } }}><FaInstagram size={34} /></Flex>
+    </Box>
+  </Box>
 );
 
-const TikTokIcon = ({ size = 18, strokeWidth = 1.5, ...props }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...props}>
-    <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/>
-  </svg>
-);
-
-const IG_POSTS = Array.from({ length: 6 }, (_, i) => ({
-  id: i + 1,
-  src: `https://placehold.co/300x300/${i % 2 === 0 ? "1565C0" : "0F0F0F"}/FFFFFF?text=@villaanova`,
-  alt: `Post VILLAANOVA ${i + 1}`,
-}));
-
+// Encabezado de perfil y grilla con una foto grande y cuatro chicas.
 const SocialSection = () => {
-  const sectionRef = useRef(null);
-  const titleRef   = useRef(null);
-  const gridRef    = useRef(null);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(titleRef.current, { y: 30, opacity: 0 }, {
-        y: 0, opacity: 1, duration: 0.8, ease: "power3.out",
-        scrollTrigger: { trigger: sectionRef.current, start: "top 75%" },
-      });
-      gsap.fromTo(gridRef.current.children, { scale: 0.92, opacity: 0 }, {
-        scale: 1, opacity: 1, duration: 0.6, stagger: 0.08, ease: "power3.out",
-        scrollTrigger: { trigger: gridRef.current, start: "top 80%" },
-      });
-    }, sectionRef);
-    return () => ctx.revert();
-  }, []);
-
+  const ref = useEntrada(true);
   return (
-    <Box id="contacto" ref={sectionRef} py={{ base: 20, md: 28 }} px={{ base: 4, md: 8 }} bg="brand.light">
-      <VStack spacing={10} maxW="1100px" mx="auto">
-        <VStack ref={titleRef} spacing={3} textAlign="center">
-          <Text fontFamily="body" fontSize="xs" fontWeight={700} letterSpacing="0.3em" textTransform="uppercase" color="brand.ocean">
-            Seguinos
-          </Text>
-          <Text fontFamily="heading" fontWeight={400} fontSize={{ base: "4xl", md: "5xl" }} color="brand.dark" letterSpacing="0.03em">
-            En nuestras redes
-          </Text>
-          <HStack spacing={5} pt={2}>
-            <Link href={SOCIAL_LINKS.instagram} isExternal>
-              <Flex
-                w="44px" h="44px"
-                borderRadius="full"
-                bg="brand.dark"
-                align="center" justify="center"
-                _hover={{ bg: "brand.ocean" }}
-                transition="all 0.2s"
-                color="white"
-              >
-                <InstagramIcon size={20} strokeWidth={1.5} />
-              </Flex>
-            </Link>
-            <Link href={SOCIAL_LINKS.tiktok} isExternal>
-              <Flex
-                w="44px" h="44px"
-                borderRadius="full"
-                bg="brand.dark"
-                align="center" justify="center"
-                _hover={{ bg: "brand.ocean" }}
-                transition="all 0.2s"
-                color="white"
-              >
-                <TikTokIcon size={20} strokeWidth={1.5} />
-              </Flex>
-            </Link>
-          </HStack>
-          <Text fontFamily="body" fontSize="sm" fontWeight={600} color="brand.muted" letterSpacing="0.05em">
-            @villaanova.surfskate
-          </Text>
-        </VStack>
-
-        <SimpleGrid ref={gridRef} columns={{ base: 2, sm: 3, md: 6 }} gap={2} w="100%">
-          {IG_POSTS.map((post) => (
-            <Box key={post.id} overflow="hidden" borderRadius="lg" cursor="pointer" role="group" _hover={{ opacity: 0.85 }} transition="opacity 0.2s">
-              <Image
-                src={post.src}
-                alt={post.alt}
-                w="100%"
-                aspectRatio="1"
-                objectFit="cover"
-                transform="scale(1)"
-                _groupHover={{ transform: "scale(1.04)" }}
-                transition="transform 0.4s ease"
-              />
+    <Box id="contacto" as="section" aria-label="Redes y contacto" ref={ref} bg="brand.light" py={{ base: 14, md: 20 }} px={{ base: 4, md: 8 }}>
+      <Box maxW="1300px" mx="auto">
+        <Flex align="center" justify="space-between" gap={3} mb={{ base: 5, md: 7 }}>
+          <Flex align="center" gap={{ base: 3, md: 4 }} minW={0}>
+            <Box p="3px" borderRadius="full" flexShrink={0} bg="linear-gradient(45deg, #F58529, #DD2A7B 50%, #8134AF 80%, #515BD4)">
+              <Flex align="center" justify="center" boxSize={{ base: "48px", md: "66px" }} borderRadius="full" bg="brand.light" color="brand.dark" fontSize={{ base: "23px", md: "31px" }}><FaInstagram /></Flex>
             </Box>
+            <Box minW={0}>
+              <Text as="h2" fontFamily="heading" fontWeight={400} fontSize={{ base: "38px", md: "60px" }} lineHeight={0.95} letterSpacing="0.02em" color="brand.dark">Instagram</Text>
+              <Text fontSize={{ base: "16px", md: "18px" }} color="brand.muted">{usuario}</Text>
+            </Box>
+          </Flex>
+          <Flex {...enlace} align="center" gap={2} h={{ base: "44px", md: "54px" }} px={{ base: 4, md: 7 }} flexShrink={0} border="2px solid" borderColor="brand.ocean" borderRadius="md" color="brand.ocean" fontSize="16px" fontWeight={700} transition="background .2s, color .2s, transform .16s" _hover={{ bg: "brand.ocean", color: "white" }} _active={{ transform: "scale(.98)" }} _focusVisible={foco}>
+            <Box as={FaInstagram} boxSize="20px" display={{ base: "none", md: "block" }} /> Ver perfil
+          </Flex>
+        </Flex>
+
+        <Grid templateColumns={{ base: "1fr 1fr", md: "repeat(4, 1fr)" }} gap={2}>
+          {FOTOS.map((f, i) => (
+            <Foto key={f.src} foto={f} n={i + 1} gridColumn={i ? undefined : "span 2"} gridRow={i ? undefined : { md: "span 2" }} minH={0} sx={{ aspectRatio: "1" }} />
           ))}
-        </SimpleGrid>
-      </VStack>
+        </Grid>
+      </Box>
     </Box>
   );
 };

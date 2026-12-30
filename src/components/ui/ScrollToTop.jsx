@@ -15,9 +15,12 @@ const ScrollToTop = () => {
 
   return (
     <Box
+      as="button"
+      type="button"
+      aria-label="Volver arriba"
       position="fixed"
       bottom={6}
-      right={6}
+      left={{ base: 4, md: 6 }}
       w="44px"
       h="44px"
       borderRadius="full"
