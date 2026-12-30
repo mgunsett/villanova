@@ -2,6 +2,7 @@ import { Box, HStack, Text, Image, VStack, IconButton } from "@chakra-ui/react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { useCart } from "../../context/CartContext";
 import { formatPrice } from "../../utils/formatters";
+import { getSizeLabel } from "../../utils/constants";
 
 const CartItem = ({ item }) => {
   const { updateQuantity, removeItem, getItemMaxQuantity } = useCart();
@@ -24,7 +25,7 @@ const CartItem = ({ item }) => {
           {item.product.name}
         </Text>
         <Text fontFamily="body" fontSize="xs" color="brand.muted">
-          Talle: {item.size}
+          Talle: {getSizeLabel(item.size)}
         </Text>
         {item.color && (
           <Text fontFamily="body" fontSize="xs" color="brand.muted">
