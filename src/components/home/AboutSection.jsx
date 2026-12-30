@@ -1,119 +1,92 @@
-import { useRef, useEffect } from "react";
-import { Box, Grid, GridItem, VStack, Text, Image, Flex } from "@chakra-ui/react";
+import { useLayoutEffect, useRef } from "react";
+import { Box, Flex, Grid, Image, Text, usePrefersReducedMotion } from "@chakra-ui/react";
+import { keyframes } from "@emotion/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import local from "../../assets/about_local.svg";
-import amanecer from "../../assets/amanecer.png";
-import iconoOlas from "../../assets/icono_olas.png";
-import iconoAgua from "../../assets/icono_agua.png";
+import local1 from "../../assets/local-1.webp";
+import local2 from "../../assets/local-2.webp";
+import local3 from "../../assets/local-3.webp";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const AboutSection = () => {
-  const sectionRef = useRef(null);
-  const lineRef    = useRef(null);
-  const textRef    = useRef(null);
-  const imgRef     = useRef(null);
+const TEXTOS = [
+  "En Vilanova creemos que vestirse bien va más allá de las tendencias. Vendemos indumentaria masculina de primeras marcas, línea surf y skate, para quienes buscan comodidad sin perder estilo.",
+  "Vestirse bien tiene que estar al alcance de todos, por eso ofrecemos productos de calidad a precios accesibles.",
+];
 
-  useEffect(() => {
+const DATOS = [
+  { num: "100%", label: "Calidad" },
+  { num: "+4500", label: "Seguidores" },
+  { num: "+3", label: "Años de experiencia" },
+];
+
+// Por ahora son recortes de la misma foto. Para cambiarlas, reemplazar los archivos local-1, 2 y 3.
+const FOTOS = [
+  { src: local1, alt: "El local de Vilanova por dentro, con el mostrador y los percheros" },
+  { src: local2, alt: "Perchero de remeras y mostrador del local" },
+  { src: local3, alt: "Perchero de buzos y camperas del local" },
+];
+
+const pasar = keyframes`to { transform: translateX(-50%); }`;
+
+// Borde de agua, bajo y lento. Dos tramos iguales: al correr la mitad, el dibujo se repite sin cortes.
+const Ola = ({ color, alto, dur, fase = 0 }) => (
+  <Box aria-hidden position="absolute" left={0} right={0} bottom="-1px" h={alto} overflow="hidden" pointerEvents="none">
+    <Box as="svg" viewBox="0 0 2400 100" preserveAspectRatio="none" w={{ base: "400%", md: "200%" }} h="100%" display="block" color={color} animation={`${pasar} ${dur}s linear infinite`} sx={{ animationDelay: `-${fase}s`, "@media (prefers-reduced-motion: reduce)": { animation: "none" } }}>
+      <path fill="currentColor" d="M0 50C200 0 400 0 600 50S1000 100 1200 50C1400 0 1600 0 1800 50S2200 100 2400 50V101H0Z" />
+    </Box>
+  </Box>
+);
+
+// Posición de cada foto dentro de la composición. La grande va atrás y las chicas la pisan.
+const LUGARES = [
+  { top: 0, right: 0, w: { base: "74%", md: "68%" }, h: "88%" },
+  { top: "13%", left: 0, w: { base: "42%", md: "40%" }, h: "36%" },
+  { bottom: 0, left: { base: "10%", md: "12%" }, w: { base: "50%", md: "46%" }, h: "40%" },
+];
+
+// Texto a la izquierda y las tres fotos superpuestas a la derecha, con un leve desfase al bajar.
+const AboutSection = () => {
+  const ref = useRef(null);
+  const quieto = usePrefersReducedMotion();
+
+  useLayoutEffect(() => {
+    if (quieto) return undefined;
     const ctx = gsap.context(() => {
-      gsap.fromTo(lineRef.current, { scaleX: 0, transformOrigin: "left center" }, {
-        scaleX: 1, duration: 1, ease: "power3.out",
-        scrollTrigger: { trigger: sectionRef.current, start: "top 70%" },
+      gsap.utils.toArray("[data-foto]").forEach((el, i) => {
+        const y = [0, 34, 18][i];
+        if (y) gsap.fromTo(el, { y }, { y: -y, ease: "none", scrollTrigger: { trigger: "[data-fotos]", start: "top bottom", end: "bottom top", scrub: 0.8 } });
       });
-      gsap.fromTo(textRef.current.children, { y: 40, opacity: 0 }, {
-        y: 0, opacity: 1, duration: 0.8, stagger: 0.15, ease: "power3.out",
-        scrollTrigger: { trigger: sectionRef.current, start: "top 65%" },
-      });
-      gsap.fromTo(imgRef.current, { x: 60, opacity: 0 }, {
-        x: 0, opacity: 1, duration: 1.1, ease: "power3.out",
-        scrollTrigger: { trigger: sectionRef.current, start: "top 65%" },
-      });
-    }, sectionRef);
+    }, ref);
     return () => ctx.revert();
-  }, []);
+  }, [quieto]);
 
   return (
-    <Box id="about" ref={sectionRef} py={{ base: 20, md: 32 }} px={{ base: 6, md: 12, lg: 20 }} bg="brand.white" overflow="hidden" position="relative">
-      <Grid templateColumns={{ base: "1fr", lg: "1fr 1fr" }} gap={{ base: 12, lg: 20 }} maxW="1200px" mx="auto" alignItems="center">
-        <GridItem>
-          <VStack ref={textRef} align="flex-start" spacing={6} >
-            <Box>
-              <Text fontFamily="body" fontSize="xs" fontWeight={700} letterSpacing="0.3em" textTransform="uppercase" color="brand.ocean" mb={3}>
-                Quiénes somos
-              </Text>
-              <Box ref={lineRef} h="3px" w="60px" bg="brand.ocean" mb={6} borderRadius="full" />
+    <Box id="about" as="section" aria-label="Quiénes somos" ref={ref} position="relative" bg="brand.deep" color="white" overflow="hidden">
+      <Grid templateColumns={{ base: "1fr", lg: "1fr 1.1fr" }} gap={{ base: 10, lg: 12 }} maxW="1364px" mx="auto" px={{ base: 4, md: 8 }} pt={{ base: 14, md: 24 }} pb={{ base: "92px", md: "150px" }} alignItems="center">
+        <Box>
+          <Text fontSize={{ base: "14px", md: "16px" }} fontWeight={700} letterSpacing={{ base: "0.12em", md: "0.2em" }} textTransform="uppercase">Quiénes somos</Text>
+          <Text as="h2" fontFamily="heading" fontWeight={400} fontSize={{ base: "clamp(40px, 12.5vw, 54px)", md: "84px", xl: "104px" }} lineHeight={0.92} letterSpacing="0.01em" mt={3}>Surf, skate & <Text as="span" color="brand.sky">estilo</Text></Text>
+          <Box fontSize={{ base: "17px", md: "18px" }} lineHeight={1.7} maxW="52ch" mt={{ base: 5, md: 7 }}>{TEXTOS.map((t, i) => <Text key={t} mt={i ? 4 : 0}>{t}</Text>)}</Box>
+          <Flex as="ul" listStyleType="none" columnGap={{ base: 6, md: 10 }} mt={{ base: 7, md: 9 }}>
+            {DATOS.map((d) => (
+              <Box as="li" key={d.label}>
+                <Text fontFamily="heading" fontSize={{ base: "38px", md: "52px" }} lineHeight={1} color="brand.sky">{d.num}</Text>
+                <Text fontSize={{ base: "14px", md: "16px" }} lineHeight={1.3} mt={1}>{d.label}</Text>
+              </Box>
+            ))}
+          </Flex>
+        </Box>
+        <Box data-fotos position="relative" h={{ base: "430px", md: "640px" }} w="100%" maxW="680px" mx="auto">
+          {FOTOS.map((f, i) => (
+            <Box key={f.src} data-foto position="absolute" {...LUGARES[i]} borderRadius="xl" overflow="hidden" boxShadow={i ? { base: "0 0 0 6px var(--chakra-colors-brand-deep)", md: "0 0 0 10px var(--chakra-colors-brand-deep)" } : "none"}>
+              <Image src={f.src} alt={f.alt} w="100%" h="100%" objectFit="cover" objectPosition={i ? "50% 45%" : "50% 40%"} loading="lazy" />
             </Box>
-
-            <Text fontFamily="heading" fontWeight={400} fontSize={{ base: "4xl", md: "5xl" }} color="brand.dark" lineHeight={1} letterSpacing="0.02em">
-              SURF, SKATE &{" "}
-              <Text as="span" color="brand.ocean">
-                ESTILO
-              </Text>
-            </Text>
-
-            <Text fontFamily="body" fontSize="md" color="brand.muted" lineHeight={1.9}>
-              En VILANOVA creemos que vestirse bien va más allá de las tendencias. Vendemos indumentaria
-              masculina de primeras Marcas linea Surf & Skate, para quienes buscan comodidad
-              sin perder estilo.
-            </Text>
-
-            <Text fontFamily="body" fontSize="sm" color="brand.muted" lineHeight={1.8}>
-              Creemos que vestirse bien tiene que estar al alcance de todos, por eso ofrecemos productos de calidad a precios accesibles.
-            </Text>
-
-            <Flex gap={8} pt={2}>
-              {[
-                { num: "100%", label: "Calidad" },
-                { num: "+4500",  label: "Seguidores" },
-                { num: "+3",    label: "Años de experiencia" },
-              ].map((item) => (
-                <VStack key={item.label} align="flex-start" spacing={0}>
-                  <Text fontFamily="heading" fontSize="3xl" color="brand.ocean">
-                    {item.num}
-                  </Text>
-                  <Text fontFamily="body" fontSize="2xs" fontWeight={700} letterSpacing="0.1em" textTransform="uppercase" color="brand.muted">
-                    {item.label}
-                  </Text>
-                </VStack>
-              ))}
-            </Flex>
-          </VStack>
-        </GridItem>
-
-        <GridItem ref={imgRef}>
-          <Box position="relative">
-            <Image
-              src={local}
-              alt="VILLAANOVA Surf & Skate"
-              w="100%"
-              borderRadius="xl"
-              objectFit="cover"
-            />
-            <Image
-              src={iconoOlas}
-              alt="Icono ola"
-              position="absolute"
-              left={{ base: "-10%", md: "-10%", lg: "-20%" }}
-              bottom="-8%"
-              w={{  base: "100px", md: "170px", lg: "200px" }}
-              h={{  base: "100px", md: "170px", lg: "200px" }}
-              color="brand.ocean"
-              opacity={0.35}
-            />
-            <Image
-              src={iconoAgua}
-              alt="VILLAANOVA Logo"
-              position='absolute'
-              w={{ base: "100px", md: "170px", lg: "200px" }}
-              h={{ base: "70px", md: "120px", lg: "150px" }}
-              top={{ base: "-5%", md: "-5%", lg: "-10%" }}
-              right={{ base: "-10%", md: "-5%", lg: "-10%" }}
-              opacity={0.60}
-            />
-          </Box>
-        </GridItem>
+          ))}
+        </Box>
       </Grid>
+      <Ola color="brand.ocean" alto={{ base: "38px", md: "58px" }} dur={70} fase={20} />
+      <Ola color="brand.light" alto={{ base: "24px", md: "36px" }} dur={55} />
     </Box>
   );
 };
