@@ -1,286 +1,70 @@
-import { useRef, useEffect, useState, useCallback } from "react";
-import { Box, Flex, Text, Button, VStack, HStack, IconButton, Image, useBreakpoint} from "@chakra-ui/react";
+import { Box, Button, Flex, HStack, IconButton, Image, Text } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import { gsap } from "gsap";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import banner1 from "../../assets/banner_1.svg";
-import banner2 from "../../assets/banner_2.svg";
-import banner3 from "../../assets/banner_3.svg";
-import bannerMobile1 from "../../assets/banner_mobile1.webp";
-import bannerMobile2 from "../../assets/banner_mobile2.webp";
-import bannerMobile3 from "../../assets/banner_mobile3.webp";
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import logo from "../../assets/logo_villanova.webp";
+import surfista from "../../assets/hero-surfista.webp";
+import Mar from "./Mar";
+import Progreso from "./Progreso";
+import { SLIDES } from "./heroSlides";
+import { useCarrusel } from "../../hooks/useCarrusel";
 
-const SLIDES = [
-  {
-    id: 1,
-    bg: "linear-gradient(135deg, #1565C0 0%, #0D47A1 40%, #0F0F0F 100%)",
-    eyebrow: "⚡ Stock limitado — Invierno '26",
-    title: "NUEVA\nCOLECCIÓN",
-    subtitle: "Envíos a todo el país · Últimas unidades",
-    urgency: "🔥 Más de 50 personas vieron esto hoy",
-    cta: "Comprar ahora",
-    ctaLink: "/categoria/camperas",
-    image: banner3,
-    imageMobile: bannerMobile1,
-  },
-  {
-    id: 2,
-    bg: "linear-gradient(135deg, #0D47A1 0%, #1565C0 40%, #42A5F5 100%)",
-    eyebrow: "✨ Todas las remeras disponibles",
-    title: "MARCAS\nURBANAS",
-    subtitle: "Stock limitado · Envíos a todo el país",
-    urgency: "🏷️ 10% OFF pago en efectivo",
-    cta: "Comprar ahora",
-    ctaLink: "/categoria/remeras",
-    image: banner2,
-    imageMobile: bannerMobile2,
-  },
-  {
-    id: 3,
-    bg: "linear-gradient(135deg, #0F0F0F 0%, #1A1A2E 50%, #2C2C3A 100%)",
-    eyebrow: "🏆 Primeras marcas · Streetwear '26",
-    title: "PRECIOS\nACCESIBLES",
-    subtitle: "Todo lo nuevo · Stock limitado",
-    urgency: "🚚 Envío express disponible",
-    cta: "Comprar ahora",
-    ctaLink: "/categoria/bermudas",
-    image: banner1,
-    imageMobile: bannerMobile3,
-  },
-];
+const control = { variant: "ghost", color: "white", minW: "44px", h: "44px", borderRadius: "full", _hover: { bg: "rgba(255,255,255,0.18)", color: "white" }, _focusVisible: { boxShadow: "0 0 0 3px white" } };
 
-const HeroCarousel = () => {
+// Foto enmarcada, suelta sobre el agua en movimiento.
+const FotoOlas = () => (
+  <Box position="absolute" left={{ base: "auto", md: "62%", xl: "56%" }} right={{ base: "16px", md: "auto" }} top={{ base: "82px", md: "15%" }} h={{ base: "min(36%, calc(100% - 510px))", md: "66%" }} maxH="620px" sx={{ aspectRatio: "265 / 347" }} bg="white" p={{ base: "7px", md: "12px" }} boxShadow="0 24px 60px rgba(3,14,34,.45)" display="flex" flexDirection="column">
+    <Image src={surfista} alt="Surfista caminando por la playa con una tabla verde" w="100%" sx={{ aspectRatio: "1" }} objectFit="cover" objectPosition="50% 20%" />
+    <Flex flex={1} align="center" justify={{ base: "flex-start", md: "flex-end" }}><Image src={logo} alt="" h={{ base: "30px", md: "72%" }} maxH="72px" w="auto" /></Flex>
+  </Box>
+);
+
+const HeroCarousel = ({ inicial = 0 }) => {
   const navigate = useNavigate();
-  const [current, setCurrent] = useState(0);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const containerRef = useRef(null);
-  const slidesRef    = useRef([]);
-  const eyebrowRef   = useRef(null);
-  const titleRef     = useRef(null);
-  const subtitleRef  = useRef(null);
-  const ctaRef       = useRef(null);
-  const dotsRef      = useRef([]);
-  const autoRef      = useRef(null);
-
-  const mobile = useBreakpoint() === "base";
-
-  useEffect(() => {
-    const tl = gsap.timeline({ delay: 0.6 });
-    tl.fromTo(eyebrowRef.current, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power3.out" })
-      .fromTo(titleRef.current, { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.9, ease: "power3.out" }, "-=0.4")
-      .fromTo(subtitleRef.current, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power3.out" }, "-=0.5")
-      .fromTo(ctaRef.current, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, "-=0.4");
-  }, []);
-
-  const startAuto = useCallback(() => {
-    autoRef.current = setInterval(() => {
-      setCurrent((c) => (c + 1) % SLIDES.length);
-    }, 5000);
-  }, []);
-
-  useEffect(() => {
-    startAuto();
-    return () => clearInterval(autoRef.current);
-  }, [startAuto]);
-
-  useEffect(() => {
-    const tl = gsap.timeline();
-    tl.fromTo(
-      [eyebrowRef.current, titleRef.current, subtitleRef.current, ctaRef.current],
-      { y: 30, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.6, stagger: 0.08, ease: "power3.out" }
-    );
-    if (slidesRef.current[current]) {
-      gsap.fromTo(slidesRef.current[current], { scale: 1.05, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.9, ease: "power2.out" });
-    }
-    dotsRef.current.forEach((dot, i) => {
-      gsap.to(dot, { width: i === current ? "32px" : "8px", opacity: i === current ? 1 : 0.4, duration: 0.3, ease: "power2.out" });
-    });
-  }, [current]);
-
-  const goTo = (idx) => {
-    if (isAnimating || idx === current) return;
-    clearInterval(autoRef.current);
-    setIsAnimating(true);
-    gsap.to([eyebrowRef.current, titleRef.current, subtitleRef.current, ctaRef.current], {
-      y: -20, opacity: 0, duration: 0.3, stagger: 0.04, ease: "power2.in",
-      onComplete: () => { setCurrent(idx); setIsAnimating(false); startAuto(); },
-    });
-  };
-
-  const prev = () => goTo((current - 1 + SLIDES.length) % SLIDES.length);
-  const next = () => goTo((current + 1) % SLIDES.length);
-  const slide = SLIDES[current];
+  const { actual, ir, pausado, setPausado, detenido, quieto, textoRef, gestos } = useCarrusel(SLIDES.length, inicial);
+  const slide = SLIDES[actual];
 
   return (
-    <Box ref={containerRef} position="relative" h={{ base: "92vh", md: "92vh" }} overflow="hidden" >
-      {/* Slides de fondo */}
-      {SLIDES.map((s, i) => ( 
-        <Box
-          key={s.id}
-          ref={(el) => (slidesRef.current[i] = el)}
-          position="absolute"
-          inset={0}
-          background={s.bg}
-          opacity={i === current ? 1 : 0}
-          transition="opacity 0.1s"
-          zIndex={i === current ? 1 : 0}
-        >
-          <Image
-            src={mobile ? s.imageMobile : s.image}
-            alt={s.title}
-            objectFit="cover"
-            filter={mobile ? "blur(1.5px)" : "none"}
-            w="100%"
-            h="100%"
-            opacity={0.9}
-          />
-          {/* Patrón de olas decorativo */}
-          <Box
-            position="absolute"
-            bottom={0} left={0} right={0}
-            h="120px"
-            opacity={0.1}
-            bgImage="repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255,255,255,0.3) 40px, rgba(255,255,255,0.3) 42px)"
-          />
-          {/* Círculo decorativo grande */}
-          <Box
-            position="absolute"
-            right={{ base: "-20%", md: "-5%" }}
-            top="-10%"
-            w={{ base: "80vw", md: "45vw" }}
-            h={{ base: "80vw", md: "45vw" }}
-            maxW="600px" maxH="600px"
-            borderRadius="full"
-            border="2px solid rgba(255,255,255,0.1)"
-          />
-          <Box
-            position="absolute"
-            left="-10%"
-            bottom="-15%"
-            w="35vw" h="35vw"
-            maxW="400px" maxH="400px"
-            borderRadius="full"
-            border="2px solid rgba(255,255,255,0.08)"
-          />
+    <Box as="section" aria-roledescription="carrusel" aria-label="Destacados" position="relative" mt={{ base: "-66px", lg: "-76px" }} h="calc(100svh - 34px)" minH={{ base: "620px", md: "540px" }} maxH="1080px" overflow="hidden" bg="brand.deep" color="white" {...gestos}>
+      {SLIDES.map((s, i) => (
+        <Box key={s.id} aria-hidden={i !== actual} position="absolute" inset={0} opacity={i === actual ? 1 : 0} transition="opacity .8s ease">
+          {s.olas ? (
+            <Mar activo={i === actual} zoom={0.66} x={0.34} y={0.47} xMobile={0.36} />
+          ) : (
+            <picture>
+              <source media="(max-width: 47.99em)" srcSet={s.imageMobile} />
+              <Image src={s.image} alt="" loading={i === inicial ? "eager" : "lazy"} w="100%" h="100%" objectFit="cover" objectPosition={{ base: "100% 50%", md: "50% 50%" }} />
+            </picture>
+          )}
         </Box>
-        
       ))}
+      {/* Sombra arriba para la navbar y abajo para el texto */}
+      <Box position="absolute" inset={0} pointerEvents="none" bg="linear-gradient(to bottom, rgba(5,20,46,.82), rgba(5,20,46,.66) 76px, rgba(5,20,46,0) 26%, rgba(5,20,46,0) 40%, rgba(5,20,46,.86) 92%)" />
+      <Box position="absolute" inset={0} pointerEvents="none" display={{ base: "none", md: "block" }} bg="linear-gradient(to right, rgba(5,20,46,.6), rgba(5,20,46,0) 52%)" />
+      <Box aria-hidden={!slide.olas} position="absolute" inset={0} opacity={slide.olas ? 1 : 0} transition="opacity .8s ease" pointerEvents="none"><FotoOlas /></Box>
 
-      {/* Contenido */}
-      <Flex
-        position="relative"
-        zIndex={2}
-        h="100%"
-        align="center"
-        px={{ base: 6, md: 12, lg: 20 }}
-        maxW="1400px"
-        mx="auto"
-      >
-        <VStack align="flex-start" spacing={4} maxW="650px">
-          <Text
-            ref={eyebrowRef}
-            fontFamily="body"
-            fontSize={{ base: "10px", md: "xs" }}
-            fontWeight={700}
-            letterSpacing={{ base: "0.2em", md: "0.3em" }}
-            textTransform="uppercase"
-            color="rgba(255,255,255,0.75)"
-          >
-            {slide.eyebrow}
+      <Flex position="relative" h="100%" direction="column" justify="flex-end" px={{ base: 5, md: 8, lg: 12 }} maxW="1496px" mx="auto" pointerEvents="none">
+        <Box ref={textoRef} key={slide.id} mb={{ base: "88px", md: "96px" }} pointerEvents="auto" w="fit-content">
+          <Text as="h1" fontFamily="heading" fontSize={{ base: "clamp(80px, 24vw, 120px)", md: "clamp(112px, min(13vw, 23vh), 210px)" }} lineHeight={0.84} letterSpacing="0" textTransform="uppercase">
+            {slide.title.map((l) => <Box as="span" key={l} display="block" overflow="hidden" pt="0.1em" mt="-0.1em"><Box as="span" display="block" data-linea>{l}</Box></Box>)}
           </Text>
-          <Text
-            ref={titleRef}
-            fontFamily="heading"
-            fontWeight={400}
-            fontSize={{ base: "6xl", md: "7xl", lg: "100px" }}
-            lineHeight={0.95}
-            color="white"
-            letterSpacing="0.02em"
-            whiteSpace="pre-line"
-          >
-            {slide.title}
-          </Text>
-          <Text
-            ref={subtitleRef}
-            fontFamily="body"
-            fontSize={{ base: "sm", md: "lg" }}
-            color="rgba(255,255,255,0.9)"
-            fontWeight={500}
-          >
-            {slide.subtitle}
-          </Text>
-          <Box ref={ctaRef} pt={2}>
-            <VStack align="flex-start" spacing={3}>
-              <Button
-                bg="white"
-                color="brand.ocean"
-                px={{ base: 8, md: 10 }}
-                py={{ base: 6, md: 7 }}
-                fontSize={{ base: "sm", md: "md" }}
-                fontWeight={800}
-                letterSpacing="0.08em"
-                textTransform="uppercase"
-                borderRadius="md"
-                boxShadow="0 4px 20px rgba(0,0,0,0.25)"
-                _hover={{ bg: "brand.sky", color: "white", transform: "translateY(-3px)", boxShadow: "0 8px 30px rgba(0,0,0,0.3)" }}
-                transition="all 0.3s"
-                onClick={() => navigate(slide.ctaLink)}
-              >
-                {slide.cta} →
-              </Button>
-              <Text
-                fontFamily="body"
-                fontSize="xs"
-                color="rgba(255,255,255,0.65)"
-                fontWeight={500}
-                letterSpacing="0.05em"
-              >
-                {slide.urgency}
-              </Text>
-            </VStack>
-          </Box>
-        </VStack>
+          <Flex align={{ base: "flex-start", md: "center" }} direction={{ base: "column", md: "row" }} gap={{ base: 4, md: 7 }} mt={{ base: 4, md: 5 }}>
+            <Button data-sube bg="white" color="brand.ocean" h="56px" px={8} fontSize="16px" fontWeight={700} letterSpacing="normal" textTransform="none" borderRadius="full" rightIcon={<ArrowRight size={19} />} transition="transform .16s cubic-bezier(.23,1,.32,1), background-color .16s ease" _hover={{ bg: "brand.sky", color: "brand.dark" }} _active={{ transform: "scale(.97)" }} _focusVisible={{ boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" }} onClick={() => navigate(slide.link)}>
+              Comprar ahora
+            </Button>
+            <Box data-sube fontSize={{ base: "15px", md: "17px" }} fontWeight={500} lineHeight={1.45}><Text>{slide.eyebrow}</Text><Text>{slide.nota.text}</Text></Box>
+          </Flex>
+        </Box>
       </Flex>
 
-      {/* Controles */}
-      <HStack position="absolute" bottom={8} left="50%" transform="translateX(-50%)" zIndex={3} spacing={4}>
-        <IconButton
-          icon={<ChevronLeft size={20} />}
-          variant="ghost"
-          color="white"
-          aria-label="Anterior"
-          onClick={prev}
-          _hover={{ bg: "rgba(255,255,255,0.15)" }}
-          borderRadius="full"
-          size="sm"
-        />
-        <HStack spacing={2}>
-          {SLIDES.map((_, i) => (
-            <Box
-              key={i}
-              ref={(el) => (dotsRef.current[i] = el)}
-              w={i === current ? "32px" : "8px"}
-              h="4px"
-              borderRadius="full"
-              bg="white"
-              opacity={i === current ? 1 : 0.4}
-              cursor="pointer"
-              onClick={() => goTo(i)}
-              transition="all 0.3s"
-            />
-          ))}
-        </HStack>
-        <IconButton
-          icon={<ChevronRight size={20} />}
-          variant="ghost"
-          color="white"
-          aria-label="Siguiente"
-          onClick={next}
-          _hover={{ bg: "rgba(255,255,255,0.15)" }}
-          borderRadius="full"
-          size="sm"
-        />
+      <HStack position="absolute" bottom={{ base: 4, md: 6 }} left={{ base: "56%", md: "50%" }} transform="translateX(-50%)" spacing={1} px={1} bg="rgba(5,20,46,0.6)" borderRadius="full">
+        <IconButton {...control} aria-label="Anterior" icon={<ChevronLeft size={22} />} onClick={() => ir(actual - 1)} />
+        {SLIDES.map((s, i) => (
+          <Box as="button" key={s.id} aria-label={`Ver ${s.title.join(" ")}`} aria-current={i === actual} w={i === actual ? "64px" : "30px"} h="44px" px="4px" onClick={() => ir(i)} _focusVisible={{ outline: "3px solid white" }}>
+            <Progreso activo={i === actual} detenido={detenido} quieto={quieto} alTerminar={() => ir(actual + 1)} />
+          </Box>
+        ))}
+        <IconButton {...control} aria-label="Siguiente" icon={<ChevronRight size={22} />} onClick={() => ir(actual + 1)} />
+        {!quieto && <IconButton {...control} aria-label={pausado ? "Reproducir" : "Pausar"} icon={pausado ? <Play size={17} /> : <Pause size={17} />} onClick={() => setPausado(!pausado)} />}
       </HStack>
     </Box>
   );

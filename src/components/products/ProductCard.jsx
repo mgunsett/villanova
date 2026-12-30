@@ -1,147 +1,53 @@
-import { useRef } from "react";
-import { Box, VStack, HStack, Text, Image, Badge, Button } from "@chakra-ui/react";
-import { gsap } from "gsap";
+import { Box, Button, Flex, HStack, Image, Text } from "@chakra-ui/react";
+import { ArrowRight } from "lucide-react";
 import { formatPrice } from "../../utils/formatters";
 import { isProductOutOfStock } from "../../utils/inventory";
+import { SIZES } from "../../utils/constants";
 
-const getStockLabel = (product) => {
-  const sizes = product.sizes || {};
-  const total = Object.values(sizes).reduce((sum, v) => sum + (Number(v) || 0), 0);
-  if (total <= 0) return null;
-  if (total <= 4) return "Últimas unidades";
-  if (total <= 10) return "Stock bajo";
-  return null;
-};
+const HOVER = "@media (hover: hover) and (pointer: fine)";
+const CURVA = "cubic-bezier(.23,1,.32,1)";
 
-const isNewProduct = (product) => {
-  if (!product.createdAt) return false;
-  const ms =
-    typeof product.createdAt.toMillis === "function"
-      ? product.createdAt.toMillis()
-      : typeof product.createdAt.seconds === "number"
-      ? product.createdAt.seconds * 1000
-      : 0;
-  return ms > Date.now() - 30 * 24 * 60 * 60 * 1000;
-};
+const Etiqueta = (props) => <Text px={2.5} h="26px" display="inline-flex" alignItems="center" borderRadius="md" fontSize="13px" fontWeight={700} color="white" {...props} />;
 
-const ProductCard = ({ product, onClick, onQuickAdd }) => {
-  const cardRef = useRef(null);
-  const imgRef  = useRef(null);
-
-  const handleMouseEnter = () => {
-    gsap.to(imgRef.current, { scale: 1.06, duration: 0.5, ease: "power2.out" });
-    gsap.to(cardRef.current, { y: -6, duration: 0.3, ease: "power2.out" });
-  };
-
-  const handleMouseLeave = () => {
-    gsap.to(imgRef.current, { scale: 1, duration: 0.5, ease: "power2.out" });
-    gsap.to(cardRef.current, { y: 0, duration: 0.3, ease: "power2.out" });
-  };
-
-  const hasDiscount = product.salePrice && product.salePrice < product.price;
-  const outOfStock  = isProductOutOfStock(product);
-  const stockLabel  = !outOfStock ? getStockLabel(product) : null;
-  const showNew     = isNewProduct(product);
+const ProductCard = ({ product, onClick }) => {
+  const total = Object.values(product.sizes || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+  const agotado = isProductOutOfStock(product);
+  const oferta = product.salePrice && product.salePrice < product.price;
+  const descuento = oferta ? Math.round((1 - product.salePrice / product.price) * 100) : 0;
+  const talles = SIZES.map((s) => (typeof s === "object" ? s : { key: s, label: s })).filter((s) => s.key in (product.sizes || {}));
+  const [frente, dorso] = product.images || [];
 
   return (
-    <Box ref={cardRef} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave} cursor="pointer" onClick={onClick} role="group">
-      <Box position="relative" overflow="hidden" borderRadius="lg" mb={3} bg="brand.sand">
-        <Box overflow="hidden" h={{ base: "260px", sm: "300px", md: "340px" }}>
-          <Image
-            ref={imgRef}
-            src={product.images?.[0] || `https://placehold.co/400x500/1565C0/FFFFFF?text=${product.name}`}
-            alt={product.name}
-            w="100%" h="100%"
-            objectFit="cover"
-          />
+    <Flex as="article" direction="column" h="100%" cursor="pointer" onClick={onClick} sx={{ [HOVER]: { "&:hover .foto": { transform: "scale(1.04)" }, "&:hover .dorso": { opacity: 1 } } }}>
+      <Box position="relative" overflow="hidden" borderRadius="lg" bg="brand.sand" h={{ base: "260px", sm: "300px", md: "340px" }} flexShrink={0}>
+        <Box className="foto" position="absolute" inset={0} transition={`transform .5s ${CURVA}`}>
+          {frente && <Image src={frente} alt={product.name} loading="lazy" w="100%" h="100%" objectFit="cover" />}
+          {dorso && <Image className="dorso" src={dorso} alt="" loading="lazy" position="absolute" inset={0} w="100%" h="100%" objectFit="cover" opacity={0} transition="opacity .25s ease" />}
         </Box>
-
-        {/* Badges superiores */}
-        <HStack position="absolute" top={3} left={3} spacing={2} flexWrap="wrap">
-          {showNew && (
-            <Badge bg="brand.success" color="white" fontSize="2xs" fontWeight={700} px={2} py={0.5} borderRadius="md">
-              Nuevo
-            </Badge>
-          )}
-          {product.featured && !showNew && (
-            <Badge bg="brand.ocean" color="white" fontSize="2xs" fontWeight={700} px={2} py={0.5} borderRadius="md">
-              Destacado
-            </Badge>
-          )}
-          {hasDiscount && (
-            <Badge bg="brand.error" color="white" fontSize="2xs" fontWeight={700} px={2} py={0.5} borderRadius="md">
-              Oferta
-            </Badge>
-          )}
-          {outOfStock && (
-            <Badge bg="brand.muted" color="white" fontSize="2xs" px={2} borderRadius="md">
-              Sin stock
-            </Badge>
-          )}
+        <HStack position="absolute" top={3} left={3} right={3} spacing={2} flexWrap="wrap">
+          {agotado && <Etiqueta bg="brand.muted">Sin stock</Etiqueta>}
+          {oferta && !agotado && <Etiqueta bg="brand.ocean">{descuento}% off</Etiqueta>}
+          {!agotado && total <= 10 && <Etiqueta bg="white" color="brand.dark">{total <= 4 ? "Últimas unidades" : "Stock bajo"}</Etiqueta>}
         </HStack>
-
-        {/* Badge de urgencia (stock bajo) */}
-        {stockLabel && (
-          <Box position="absolute" bottom={3} left={3}>
-            <Badge
-              bg="rgba(239,68,68,0.92)"
-              color="white"
-              fontSize="2xs"
-              fontWeight={700}
-              px={2}
-              py={0.5}
-              borderRadius="md"
-              letterSpacing="0.03em"
-            >
-              🔥 {stockLabel}
-            </Badge>
-          </Box>
-        )}
       </Box>
 
-      <VStack align="flex-start" spacing={1} px={1}>
-        <Text fontFamily="body" fontSize="2xs" fontWeight={700} letterSpacing="0.15em" textTransform="uppercase" color="brand.ocean">
-          {product.category}
-        </Text>
-        <Text fontFamily="body" fontWeight={600} fontSize="md" color="brand.dark" lineHeight={1.2} noOfLines={2}>
-          {product.name}
-        </Text>
-        <HStack spacing={2} align="baseline" w="100%" justify="space-between">
-          <HStack spacing={2} align="baseline">
-            <Text fontFamily="body" fontWeight={700} fontSize="md" color="brand.dark">
-              {formatPrice(product.salePrice || product.price)}
-            </Text>
-            {hasDiscount && (
-              <Text fontFamily="body" fontSize="sm" color="brand.muted" textDecoration="line-through">
-                {formatPrice(product.price)}
-              </Text>
-            )}
-          </HStack>
+      <Flex direction="column" flex={1} pt={3}>
+        <Text as="h3" fontWeight={600} fontSize={{ base: "15px", md: "16px" }} lineHeight={1.3} color="brand.dark" noOfLines={2} sx={{ "&::first-letter": { textTransform: "uppercase" } }}>{product.name}</Text>
+        <HStack spacing={2} align="baseline" mt={1} flexWrap="wrap">
+          <Text fontWeight={700} fontSize={{ base: "16px", md: "18px" }} color="brand.dark">{formatPrice(product.salePrice || product.price)}</Text>
+          {oferta && <Text as="s" fontSize="14px" color="brand.muted">{formatPrice(product.price)}</Text>}
         </HStack>
-
-        {/* Botón visible en mobile / hover en desktop */}
-        <Button
-          size="sm"
-          w="100%"
-          mt={1}
-          bg="brand.ocean"
-          color="white"
-          fontSize="xs"
-          fontWeight={700}
-          letterSpacing="0.06em"
-          borderRadius="md"
-          _hover={{ bg: "brand.deep" }}
-          transition="all 0.2s"
-          onClick={(e) => { e.stopPropagation(); onClick?.(); }}
-          isDisabled={outOfStock}
-          opacity={{ base: 1, md: 0, _groupHover: 1 }}
-          display="block"
-          sx={{ ".chakra-box:hover &": { opacity: 1 } }}
-        >
-          {outOfStock ? "Sin stock" : "Comprar →"}
+        <HStack as="ul" aria-label="Talles" listStyleType="none" spacing={3} mt={1} mb={2.5} fontSize="14px" fontWeight={600}>
+          {talles.map((t) => {
+            const hay = Number(product.sizes[t.key]) > 0;
+            return <Text as="li" key={t.key} color={hay ? "brand.dark" : "brand.muted"} textDecoration={hay ? "none" : "line-through"} aria-label={hay ? t.label : `${t.label}, sin stock`}>{t.label}</Text>;
+          })}
+        </HStack>
+        <Button mt="auto" w="100%" h="40px" flexShrink={0} bg="brand.ocean" color="white" fontSize="15px" fontWeight={700} letterSpacing="normal" textTransform="none" borderRadius="md" rightIcon={agotado ? undefined : <ArrowRight size={17} />} isDisabled={agotado} aria-label={agotado ? undefined : `Comprar ${product.name}`} transition={`transform .16s ${CURVA}, background-color .16s ease`} _hover={{ bg: "brand.deep" }} _active={{ transform: "scale(.98)" }} _focusVisible={{ boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" }} onClick={(e) => { e.stopPropagation(); onClick?.(); }}>
+          {agotado ? "Sin stock" : "Comprar"}
         </Button>
-      </VStack>
-    </Box>
+      </Flex>
+    </Flex>
   );
 };
 
