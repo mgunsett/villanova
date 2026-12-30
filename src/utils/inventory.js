@@ -172,6 +172,19 @@ export const syncVariantStockShape = (variantStock = {}, sizeKeys = [], colors =
   );
 };
 
+/* Aplica cambios puntuales ({ talle: { color: cantidad } }) sin tocar las demás variantes */
+export const applyVariantEdits = (variantStock = {}, colors = [], edits = {}) => {
+  const base = syncVariantStockShape(variantStock, Object.keys(variantStock), colors);
+
+  return Object.entries(edits).reduce((next, [sizeKey, row]) => ({
+    ...next,
+    [sizeKey]: {
+      ...(next[sizeKey] || {}),
+      ...Object.fromEntries(Object.entries(row).map(([colorKey, stock]) => [colorKey, toStock(stock)])),
+    },
+  }), base);
+};
+
 export const buildInventoryPayload = ({ variantStock = {}, colors = [] }) => {
   const normalizedColors = normalizeColorList(colors);
   const normalizedVariantStock = syncVariantStockShape(variantStock, Object.keys(variantStock), normalizedColors);

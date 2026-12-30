@@ -15,6 +15,7 @@ import { db } from "../../services/firebase/config";
 import { updateOrderStatus } from "../../services/firebase/orders";
 import { ORDER_STATUS } from "../../utils/constants";
 import { formatPrice, formatDate } from "../../utils/formatters";
+import { toWhatsAppNumber } from "../../utils/phone";
 import toast from "react-hot-toast";
 
 const InfoRow = ({ label, value }) => (
@@ -75,7 +76,7 @@ const OrderDetail = () => {
     ? `${order.shipping.address || ""}, ${order.shipping.city || ""}, ${order.shipping.province || ""}`.trim().replace(/^,\s*/, "")
     : "—");
 
-  const waNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
+  const waNumber = toWhatsAppNumber(order.customerPhone || order.shipping?.phone);
   const waMsg    = encodeURIComponent(`Hola! Te contacto por la orden #${order.id.slice(0, 8).toUpperCase()}`);
 
   return (

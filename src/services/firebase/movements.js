@@ -1,22 +1,10 @@
 import {
-  collection, getDocs, addDoc, query, orderBy,
-  where, serverTimestamp, limit,
+  collection, getDocs, query, orderBy,
+  where, limit,
 } from "firebase/firestore";
 import { db } from "./config";
 
 const MOVEMENTS_COL = "stockMovements";
-
-/**
- * Registra un movimiento de stock
- * @param {{ productId, productName, sizeKey, colorKey, quantity, type, reason }} data
- * type: "in" | "out" | "adjustment"
- */
-export const createMovement = async (data) => {
-  return addDoc(collection(db, MOVEMENTS_COL), {
-    ...data,
-    createdAt: serverTimestamp(),
-  });
-};
 
 export const getMovements = async (filters = {}) => {
   const constraints = [];

@@ -15,18 +15,15 @@ import {
 } from "@chakra-ui/react";
 import { Save, Search, Plus, Minus, Package } from "lucide-react";
 import { getProducts } from "../../services/firebase/products";
-import { updateStock } from "../../services/firebase/stock";
-import { createMovement } from "../../services/firebase/movements";
+import { registerStockMovement, saveStockEdits } from "../../services/firebase/stock";
 import { SIZES } from "../../utils/constants";
 import { CATEGORIES } from "../../utils/categories";
 import {
   DEFAULT_COLOR_KEY,
-  getAvailableColorsForSize,
+  applyVariantEdits,
   getProductSizeTotals,
   getTotalStock,
-  getVariantStock,
   normalizeColorList,
-  syncVariantStockShape,
 } from "../../utils/inventory";
 import toast from "react-hot-toast";
 
@@ -39,7 +36,10 @@ const MovementModal = ({ isOpen, onClose, product, type, onSuccess }) => {
   const [saving,  setSaving]    = useState(false);
 
   const availableSizes = Object.keys(product?.variantStock || {});
-  const availableColors = getAvailableColorsForSize(product, sizeKey);
+  const sizeRow = applyVariantEdits(product?.variantStock, product?.colors)[sizeKey] || {};
+  const availableColors = sizeKey
+    ? normalizeColorList(product?.colors).map((color) => ({ value: color, label: color, stock: sizeRow[color] ?? 0 }))
+    : [];
 
   const handleSave = async () => {
     if (!sizeKey) { toast.error("Seleccioná un talle"); return; }
@@ -48,40 +48,21 @@ const MovementModal = ({ isOpen, onClose, product, type, onSuccess }) => {
 
     setSaving(true);
     try {
-      const currentStock = getVariantStock(product, sizeKey, colorKey || null);
-      const newStock     = type === "in"
-        ? currentStock + qty
-        : Math.max(0, currentStock - qty);
-
-      const stockKey = colorKey || DEFAULT_COLOR_KEY;
-      const newVariantStock = syncVariantStockShape({
-        ...(product.variantStock || {}),
-        [sizeKey]: {
-          ...(product.variantStock?.[sizeKey] || {}),
-          [stockKey]: newStock,
-        },
-      }, Object.keys(product.variantStock || {}), normalizeColorList(product.colors));
-
-      await Promise.all([
-        updateStock(product.id, { variantStock: newVariantStock, colors: product.colors || [] }),
-        createMovement({
-          productId:   product.id,
-          productName: product.name,
-          sizeKey,
-          colorKey:    colorKey || null,
-          quantity:    qty,
-          type,
-          reason:      reason.trim() || (type === "in" ? "Ingreso manual" : "Egreso/merma"),
-        }),
-      ]);
+      const inventory = await registerStockMovement(product.id, {
+        sizeKey,
+        colorKey: colorKey || null,
+        quantity: qty,
+        type,
+        reason: reason.trim() || (type === "in" ? "Ingreso manual" : "Egreso/merma"),
+      });
 
       toast.success(`Stock ${type === "in" ? "agregado" : "descontado"} correctamente`);
-      onSuccess(product.id, newVariantStock);
+      onSuccess(product.id, inventory);
       onClose();
       setSizeKey(""); setColorKey(""); setQty(1); setReason("");
     } catch (err) {
       console.error(err);
-      toast.error("Error al actualizar stock");
+      toast.error(err.code ? "Error al actualizar stock" : err.message);
     } finally {
       setSaving(false);
     }
@@ -281,22 +262,20 @@ const StockManager = () => {
     }));
   };
 
-  const getEffectiveVariantStock = (product) => syncVariantStockShape({
-    ...(product.variantStock || {}),
-    ...(editedStock[product.id] || {}),
-  }, Object.keys({ ...(product.variantStock || {}), ...(editedStock[product.id] || {}) }), normalizeColorList(product.colors));
+  const getEffectiveVariantStock = (product) =>
+    applyVariantEdits(product.variantStock, product.colors, editedStock[product.id]);
+
+  const applyInventory = (productId, inventory) =>
+    setProducts((prev) => prev.map((p) => p.id === productId ? { ...p, ...inventory } : p));
 
   const hasChanges = (productId) =>
     !!editedStock[productId] && Object.keys(editedStock[productId]).length > 0;
 
   const handleSave = async (product) => {
-    const newVariantStock = getEffectiveVariantStock(product);
     setSaving((prev) => ({ ...prev, [product.id]: true }));
     try {
-      await updateStock(product.id, { variantStock: newVariantStock, colors: product.colors || [] });
-      setProducts((prev) =>
-        prev.map((p) => p.id === product.id ? { ...p, variantStock: newVariantStock, sizes: getProductSizeTotals({ ...p, variantStock: newVariantStock }) } : p)
-      );
+      const inventory = await saveStockEdits(product.id, editedStock[product.id]);
+      applyInventory(product.id, inventory);
       setEditedStock((prev) => { const n = { ...prev }; delete n[product.id]; return n; });
       toast.success(`"${product.name}" actualizado`);
     } catch { toast.error("Error actualizando stock"); }
@@ -307,12 +286,6 @@ const StockManager = () => {
     setModalProduct(product);
     setModalType(type);
     onOpen();
-  };
-
-  const handleMovementSuccess = (productId, newVariantStock) => {
-    setProducts((prev) =>
-      prev.map((p) => p.id === productId ? { ...p, variantStock: newVariantStock, sizes: getProductSizeTotals({ ...p, variantStock: newVariantStock }) } : p)
-    );
   };
 
   const filtered = products.filter((p) => {
@@ -568,7 +541,7 @@ const StockManager = () => {
           onClose={() => { onClose(); setModalProduct(null); }}
           product={modalProduct}
           type={modalType}
-          onSuccess={handleMovementSuccess}
+          onSuccess={applyInventory}
         />
       )}
     </Box>

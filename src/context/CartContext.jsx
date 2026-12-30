@@ -1,6 +1,7 @@
-import { createContext, useContext, useReducer, useCallback } from "react";
+import { createContext, useContext, useEffect, useReducer, useCallback } from "react";
 import toast from "react-hot-toast";
 import { getSizeStock, getVariantStock, hasExplicitColorStock } from "../utils/inventory";
+import { getProductById } from "../services/firebase/products";
 
 const CartContext = createContext(null);
 
@@ -19,6 +20,32 @@ const getAvailableQuantity = (items, product, size, color, currentKey = null) =>
 
   return Math.max(0, baseStock - getTakenStock(items, product.id, size, color, currentKey, explicitColorStock));
 };
+
+const CART_STORAGE_KEY = "vilanova:cart";
+
+const loadStoredItems = () => {
+  try {
+    const items = JSON.parse(localStorage.getItem(CART_STORAGE_KEY));
+    return Array.isArray(items) ? items.filter((i) => i?.key && i.product?.id && i.quantity > 0) : [];
+  } catch {
+    return [];
+  }
+};
+
+/* Actualiza precio y stock de un carrito guardado. freshProducts: { id: producto | null } */
+const syncItems = (items, freshProducts) => items.reduce((kept, item) => {
+  const product = freshProducts[item.product.id];
+  if (product === undefined) return [...kept, item]; // no se pudo consultar: se conserva
+  if (!product?.active) return kept;
+
+  const colorIsValid = product.colors.length ? product.colors.includes(item.color) : !item.color;
+  if (!colorIsValid) return kept;
+
+  const quantity = Math.min(item.quantity, getAvailableQuantity(kept, product, item.size, item.color, item.key));
+  return quantity > 0 ? [...kept, { ...item, product, quantity }] : kept;
+}, []);
+
+const getPrice = (product) => product.salePrice || product.price;
 
 const cartReducer = (state, action) => {
   switch (action.type) {
@@ -77,6 +104,9 @@ const cartReducer = (state, action) => {
       };
     }
 
+    case "SYNC_PRODUCTS":
+      return { ...state, items: syncItems(state.items, action.payload) };
+
     case "CLEAR_CART":
       return { ...initialState };
 
@@ -94,7 +124,47 @@ const initialState = {
 };
 
 export const CartProvider = ({ children }) => {
-  const [state, dispatch] = useReducer(cartReducer, initialState);
+  const [state, dispatch] = useReducer(cartReducer, initialState, (initial) => ({
+    ...initial,
+    items: loadStoredItems(),
+  }));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.items));
+    } catch {
+      // Sin almacenamiento disponible, el carrito sigue funcionando en memoria
+    }
+  }, [state.items]);
+
+  // El carrito guardado puede tener precios o stock viejos: se revisa una vez al abrir la tienda
+  useEffect(() => {
+    // Al volver de un pago, la página de resultado vacía el carrito
+    if (/^\/pago-(exitoso|pendiente)/.test(window.location.pathname)) return;
+
+    const stored = loadStoredItems();
+    if (!stored.length) return;
+
+    let cancelled = false;
+    const ids = [...new Set(stored.map((i) => i.product.id))];
+
+    Promise.allSettled(ids.map((id) => getProductById(id))).then((results) => {
+      if (cancelled) return;
+      const fresh = Object.fromEntries(
+        ids.flatMap((id, i) => (results[i].status === "fulfilled" ? [[id, results[i].value]] : []))
+      );
+      dispatch({ type: "SYNC_PRODUCTS", payload: fresh });
+
+      const synced = syncItems(stored, fresh);
+      const changed = stored.some((item) => {
+        const next = synced.find((i) => i.key === item.key);
+        return !next || next.quantity !== item.quantity || getPrice(next.product) !== getPrice(item.product);
+      });
+      if (changed) toast("Actualizamos tu carrito porque cambió el precio o el stock de un producto");
+    });
+
+    return () => { cancelled = true; };
+  }, []);
 
   const addItem = useCallback((product, size, color = null, quantity = 1) => {
     const available = getAvailableQuantity(state.items, product, size, color);

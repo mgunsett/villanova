@@ -27,7 +27,7 @@ const sortProductsByCreatedAtDesc = (products) => (
 );
 
 /* Normaliza un documento de Firestore para que siempre tenga la forma esperada */
-const normalizeProduct = (raw) => ({
+export const normalizeProduct = (raw) => ({
   ...raw,
   name:        raw.name        || "Sin nombre",
   price:       Number(raw.price) || 0,

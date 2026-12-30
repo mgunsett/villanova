@@ -5,6 +5,7 @@ import {
 } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { gsap } from "gsap";
+import toast from "react-hot-toast";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { formatPrice } from "../utils/formatters";
@@ -16,16 +17,15 @@ import WhatsAppTransfer from "../components/checkout/WhatsAppTransfer";
 import AuthModal from "../components/auth/AuthModal";
 
 const CheckoutPage = () => {
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal } = useCart();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const ref = useRef(null);
   const authModal = useDisclosure();
 
-  const [orderId, setOrderId]         = useState(null);
   const [creating, setCreating]       = useState(false);
-  const [formData, setFormData]       = useState(null);
-  const [orderReady, setOrderReady]   = useState(false);
+  // Copia de la orden confirmada: no cambia aunque cambie el carrito
+  const [order, setOrder]             = useState(null);
   const [shippingCost, setShippingCost]     = useState(0);
   const [shippingMethod, setShippingMethod] = useState("local");
 
@@ -40,37 +40,14 @@ const CheckoutPage = () => {
   }, []);
 
   const onFormSubmit = async (data) => {
-    setFormData(data);
+    if (items.length === 0) {
+      toast.error("Tu carrito está vacío");
+      return;
+    }
+
     setCreating(true);
     try {
-      const orderRef = await createOrder({
-        userId: user?.uid || null,
-        items: items.map((i) => ({
-          productId: i.product.id,
-          name: i.product.name,
-          image: i.product.images?.[0] || "",
-          size: i.size,
-          color: i.color || null,
-          quantity: i.quantity,
-          price: i.product.salePrice || i.product.price,
-        })),
-        shipping: { ...data, cost: shippingCost },
-        totals: { subtotal, shippingCost, total: subtotal + shippingCost },
-        paymentMethod: "pending",
-      });
-      setOrderId(orderRef.id);
-      setOrderReady(true);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const mpOrderData = orderReady ? {
-    orderId,
-    items: [
-      ...items.map((i) => ({
+      const orderItems = items.map((i) => ({
         productId: i.product.id,
         name: i.product.name,
         image: i.product.images?.[0] || "",
@@ -78,21 +55,42 @@ const CheckoutPage = () => {
         color: i.color || null,
         quantity: i.quantity,
         price: i.product.salePrice || i.product.price,
-      })),
-      ...(shippingCost > 0 ? [{
-        productId: "shipping",
-        name: shippingCost === 3000 ? "Envío cercano" : "Envío a domicilio",
-        image: "",
-        size: null,
-        color: null,
-        quantity: 1,
-        price: shippingCost,
-      }] : []),
-    ],
-    payer: formData,
-    subtotal,
-    shippingCost,
-  } : null;
+      }));
+      const orderRef = await createOrder({
+        userId: user?.uid || null,
+        items: orderItems,
+        shipping: { ...data, cost: shippingCost },
+        totals: { subtotal, shippingCost, total: subtotal + shippingCost },
+        paymentMethod: "pending",
+      });
+      setOrder({
+        orderId: orderRef.id,
+        items: [
+          ...orderItems,
+          ...(shippingCost > 0 ? [{
+            productId: "shipping",
+            name: shippingCost === 3000 ? "Envío cercano" : "Envío a domicilio",
+            image: "",
+            size: null,
+            color: null,
+            quantity: 1,
+            price: shippingCost,
+          }] : []),
+        ],
+        payer: data,
+        subtotal,
+        shippingCost,
+      });
+    } catch (e) {
+      console.error(e);
+      toast.error("No pudimos registrar tu pedido. Intentá de nuevo o escribinos por WhatsApp.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const orderReady = !!order;
+  const formData = order?.payer;
 
   return (
     <Box ref={ref} py={{ base: 8, md: 16 }} px={{ base: 4, md: 8, lg: 16 }} minH="80vh">
@@ -185,7 +183,7 @@ const CheckoutPage = () => {
                     Elegí cómo pagar
                   </Text>
 
-                  <MercadoPagoButton orderData={mpOrderData} disabled={!orderReady} />
+                  <MercadoPagoButton orderData={order} disabled={!orderReady} />
 
                   <HStack>
                     <Divider borderColor="rgba(160,120,90,0.2)" />
@@ -195,7 +193,7 @@ const CheckoutPage = () => {
                     <Divider borderColor="rgba(160,120,90,0.2)" />
                   </HStack>
 
-                  <WhatsAppTransfer orderData={{ ...mpOrderData, subtotal }} disabled={!orderReady} />
+                  <WhatsAppTransfer orderData={order} disabled={!orderReady} />
                 </VStack>
               )}
             </VStack>

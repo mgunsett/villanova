@@ -14,6 +14,7 @@ import {
   TrendingUp, TrendingDown, AlertTriangle, CheckCircle, 
 } from "lucide-react";
 import { getProducts } from "../../services/firebase/products";
+import { getOrderTotal, isPaidOrder } from "../../utils/orders";
 import { getOrders } from "../../services/firebase/orders"; 
 import { getTotalStock, getProductSizeTotals } from "../../utils/inventory";
 import { formatPrice, formatDate } from "../../utils/formatters";
@@ -167,8 +168,8 @@ const AdminStats = () => {
 
   // ── Métricas ───────────────────────────────────────────────────────
   const metrics = useMemo(() => {
-    const approved    = (arr) => arr.filter((o) => o.status === "approved");
-    const revenue     = (arr) => approved(arr).reduce((s, o) => s + (o.total || 0), 0);
+    const approved    = (arr) => arr.filter(isPaidOrder);
+    const revenue     = (arr) => approved(arr).reduce((s, o) => s + getOrderTotal(o), 0);
     const avgTicket   = (arr) => approved(arr).length ? revenue(arr) / approved(arr).length : 0;
 
     const revCur = revenue(current);
@@ -208,10 +209,10 @@ const AdminStats = () => {
     }
 
     current
-      .filter((o) => o.status === "approved")
+      .filter(isPaidOrder)
       .forEach((o) => {
         const k = keyFn(toDate(o.createdAt));
-        map.set(k, (map.get(k) || 0) + (o.total || 0));
+        map.set(k, (map.get(k) || 0) + getOrderTotal(o));
       });
 
     return Array.from(map.entries()).map(([name, ventas]) => ({ name, ventas }));
@@ -220,7 +221,7 @@ const AdminStats = () => {
   // ── Ranking de productos más vendidos ─────────────────────────────
   const topProducts = useMemo(() => {
     const map = new Map();
-    orders.forEach((o) => {
+    orders.filter(isPaidOrder).forEach((o) => {
       (o.items || []).forEach((item) => {
         const key = item.productId || item.name;
         const cur = map.get(key) || { name: item.name, image: item.image, qty: 0, revenue: 0 };
@@ -517,7 +518,7 @@ const AdminStats = () => {
                     </Text>
                   </VStack>
                   <Text fontFamily="body" fontSize="xs" fontWeight={600} color="brand.ocean">
-                    {formatPrice(o.total || 0)}
+                    {formatPrice(getOrderTotal(o))}
                   </Text>
                 </Flex>
               ))
@@ -672,7 +673,7 @@ const AdminStats = () => {
                   {isLocal ? "📍 Retiro" : "🚚 Envío"}
                 </Badge>
                 <Text fontFamily="body" fontSize="sm" fontWeight={600} color="brand.dark">
-                  {formatPrice(order.total || order.totals?.total || 0)}
+                  {formatPrice(getOrderTotal(order))}
                 </Text>
                 <Badge
                   colorScheme={st?.color || "gray"}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Box, Text, Spinner, VStack } from "@chakra-ui/react";
+import { Box, Button, Text, Spinner, VStack } from "@chakra-ui/react";
 import { initMercadoPago, Wallet } from "@mercadopago/sdk-react";
 
 const MP_PUBLIC_KEY = import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY;
@@ -10,6 +10,7 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
   const [preferenceId, setPreferenceId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!mpInitialized && MP_PUBLIC_KEY) {
@@ -58,7 +59,7 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
     };
 
     createPreference();
-  }, [orderData, disabled]);
+  }, [orderData, disabled, attempt]);
 
   if (!MP_PUBLIC_KEY) return null;
 
@@ -87,6 +88,12 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
           <Text fontFamily="body" fontSize="xs" color="brand.error">
             {error}
           </Text>
+        )}
+
+        {error && (
+          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+            Reintentar
+          </Button>
         )}
 
         {preferenceId && (

@@ -2,15 +2,14 @@ import { Box, Button, VStack, Text, HStack } from "@chakra-ui/react";
 import { MessageCircle } from "lucide-react";
 import { TRANSFER_DISCOUNT } from "../../utils/constants";
 import { formatPrice } from "../../utils/formatters";
+import { STORE_WHATSAPP } from "../../utils/phone";
 import { buildWhatsAppMessage } from "../../utils/whatsappMessage";
 
 const WhatsAppTransfer = ({ orderData, disabled }) => {
-  const waNumber = import.meta.env.VITE_WHATSAPP_NUMBER || "";
-
   const shippingCost  = orderData?.shippingCost || 0;
-  const transferTotal = orderData?.subtotal
-    ? Math.round(orderData.subtotal * (1 - TRANSFER_DISCOUNT)) + shippingCost
-    : 0;
+  const subtotal      = orderData?.subtotal || 0;
+  const discount      = subtotal - Math.round(subtotal * (1 - TRANSFER_DISCOUNT));
+  const transferTotal = subtotal ? subtotal - discount + shippingCost : 0;
 
   const handleClick = () => {
     if (disabled || !orderData) return;
@@ -30,8 +29,11 @@ const WhatsAppTransfer = ({ orderData, disabled }) => {
       cost:   shippingCost,
     } : null;
 
-    const msg = buildWhatsAppMessage(items, orderData.subtotal, orderData.payer?.name, shippingInfo);
-    window.open(`https://wa.me/${waNumber}?text=${msg}`, "_blank");
+    const msg = buildWhatsAppMessage(items, orderData.subtotal, orderData.payer?.name, shippingInfo, {
+      orderId: orderData.orderId,
+      discount,
+    });
+    window.open(`https://wa.me/${STORE_WHATSAPP}?text=${msg}`, "_blank");
   };
 
   return (
