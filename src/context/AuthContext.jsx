@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { subscribeToAuth, getUserProfile } from "../services/firebase/auth";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { subscribeToAuth, getUserProfile, registerUser, updateUserProfile } from "../services/firebase/auth";
 
 const AuthContext = createContext(null);
 
@@ -22,12 +22,27 @@ export const AuthProvider = ({ children }) => {
     return unsub;
   }, []);
 
+  // Al crear la cuenta, el aviso de sesión llega antes de que el perfil esté guardado
+  const register = useCallback(async (data) => {
+    const { uid } = await registerUser(data);
+    setProfile(await getUserProfile(uid));
+  }, []);
+
+  // Guarda los datos de la compra que faltan en la cuenta. No pisa los que ya están
+  const completeProfile = useCallback(async ({ name, lastName, dni, phone }) => {
+    if (!user || !profile) return;
+    const missing = Object.fromEntries(Object.entries({ name, lastName, dni, phone }).filter(([key, value]) => value && !profile[key]));
+    if (!Object.keys(missing).length) return;
+    await updateUserProfile(user.uid, missing);
+    setProfile((p) => ({ ...p, ...missing }));
+  }, [user, profile]);
+
   const ADMIN_ROLES = ["admin", "Propietario"];
   const isAdmin = ADMIN_ROLES.includes(profile?.role);
   const isAuthenticated = !!user;
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, isAdmin, isAuthenticated }}>
+    <AuthContext.Provider value={{ user, profile, loading, isAdmin, isAuthenticated, register, completeProfile }}>
       {children}
     </AuthContext.Provider>
   );

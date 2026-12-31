@@ -16,7 +16,7 @@ const hayMP = Boolean(import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY);
 /* Datos, entrega y pago de la compra. Al confirmar se crea el pedido y se reserva el stock */
 export const useCheckout = () => {
   const { items: enCarrito, subtotal: delCarrito, clearCart, refreshCart } = useCart();
-  const { user, profile } = useAuth();
+  const { user, profile, completeProfile } = useAuth();
   const form = useForm({ resolver: zodResolver(checkoutSchema), defaultValues: VACIO });
   const [metodo, ciudad] = useWatch({ control: form.control, name: ["shippingMethod", "city"] });
   const [pago, setPago] = useState(hayMP ? "mp" : "transferencia");
@@ -54,6 +54,7 @@ export const useCheckout = () => {
       });
       saveLastOrder(creado);
       setPedido({ ...creado, ...creado.totals, payer: datos });
+      completeProfile(datos).catch((err) => console.error("[Vilanova] No se guardaron los datos en la cuenta:", err));
     } catch (err) {
       console.error(err);
       toast.error(err.message);
