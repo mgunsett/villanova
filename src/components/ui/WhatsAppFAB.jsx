@@ -6,9 +6,9 @@ import { STORE_WHATSAPP } from "../../utils/phone";
 
 const entrada = keyframes`from { opacity: 0; transform: translateY(12px) scale(.95); } to { opacity: 1; transform: none; }`;
 
-// Fijo abajo a la derecha en toda la tienda. En celular y en el carrito muestra solo el ícono, para no tapar contenido.
+// Fijo abajo a la derecha en toda la tienda. En celular y en las páginas con panel azul muestra solo el ícono, para no tapar contenido.
 const WhatsAppFAB = () => {
-  const conTexto = !useLocation().pathname.startsWith("/carrito");
+  const conTexto = !["/carrito", "/como-comprar"].includes(useLocation().pathname);
   return (
     <Box
       as="a"
