@@ -7,3 +7,5 @@ export const boton = {
   transition: "background .2s ease, color .2s ease, transform .16s cubic-bezier(.23,1,.32,1)", _active: { transform: "scale(.98)" }, _focusVisible: { boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" },
 };
 export const titulo = { as: "h2", fontFamily: "heading", fontWeight: 400, lineHeight: 0.94, letterSpacing: "0.01em" };
+
+export const foco = { boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" };

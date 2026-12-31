@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 
 const HomePage           = lazy(() => import("../pages/HomePage"));
 const CategoryPage       = lazy(() => import("../pages/CategoryPage"));
+const ProductPage        = lazy(() => import("../pages/ProductPage"));
 const HowToBuyPage       = lazy(() => import("../pages/HowToBuyPage"));
 const CartPage           = lazy(() => import("../pages/CartPage"));
 const CheckoutPage       = lazy(() => import("../pages/CheckoutPage"));
@@ -36,6 +37,7 @@ const AppRouter = () => (
       <Routes>
         <Route path="/" element={<Layout><HomePage /></Layout>} />
         <Route path="/categoria/:slug" element={<Layout><CategoryPage /></Layout>} />
+        <Route path="/producto/:id" element={<Layout><ProductPage /></Layout>} />
         <Route path="/como-comprar" element={<Layout><HowToBuyPage /></Layout>} />
         <Route path="/carrito" element={<Layout><CartPage /></Layout>} />
         <Route path="/checkout" element={<Layout><CheckoutPage /></Layout>} />

@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Box } from "@chakra-ui/react";
 import { ArrowUp } from "lucide-react";
+import { useLocation } from "react-router-dom";
 
 const ScrollToTop = () => {
+  // En celular, la página de producto usa ese lugar para la barra de compra.
+  const enProducto = useLocation().pathname.startsWith("/producto/");
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -26,7 +29,7 @@ const ScrollToTop = () => {
       borderRadius="full"
       bg="brand.dark"
       color="brand.white"
-      display="flex"
+      display={{ base: enProducto ? "none" : "flex", lg: "flex" }}
       alignItems="center"
       justifyContent="center"
       cursor="pointer"
