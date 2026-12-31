@@ -7,7 +7,7 @@ import { useCart } from "../context/CartContext";
 import { createOrder } from "../services/api";
 import { checkoutSchema } from "../utils/checkoutSchema";
 import { TRANSFER_DISCOUNT } from "../utils/constants";
-import { getLastOrder, saveLastOrder, settleLastOrder } from "../utils/lastOrder";
+import { getLastOrder, getOrderLines, saveLastOrder, settleLastOrder } from "../utils/lastOrder";
 import { getShippingCost } from "../utils/shipping";
 
 const VACIO = { shippingMethod: "local", name: "", lastName: "", dni: "", email: "", phone: "", address: "", city: "", province: "", zip: "" };
@@ -52,7 +52,7 @@ export const useCheckout = () => {
         expectedTotal: delCarrito + getShippingCost(datos.shippingMethod, datos.city),
         previous: getLastOrder(),
       });
-      saveLastOrder(creado);
+      saveLastOrder({ ...creado, shippingMethod: datos.shippingMethod });
       setPedido({ ...creado, ...creado.totals, payer: datos });
       completeProfile(datos).catch((err) => console.error("[Vilanova] No se guardaron los datos en la cuenta:", err));
     } catch (err) {
@@ -67,7 +67,7 @@ export const useCheckout = () => {
   };
 
   const items = pedido
-    ? pedido.items.map((i) => ({ ...i, key: `${i.productId}-${i.size}-${i.color}`, product: { id: i.productId, name: i.name, price: i.price, images: i.image ? [i.image] : [] } }))
+    ? getOrderLines(pedido)
     : enCarrito;
 
   return {

@@ -8,7 +8,7 @@ const entrada = keyframes`from { opacity: 0; transform: translateY(12px) scale(.
 
 // Fijo abajo a la derecha en toda la tienda. En celular y en las páginas con panel azul muestra solo el ícono, para no tapar contenido.
 const WhatsAppFAB = () => {
-  const conTexto = !["/carrito", "/como-comprar"].includes(useLocation().pathname);
+  const conTexto = !/^\/(carrito|como-comprar|pago-)/.test(useLocation().pathname);
   return (
     <Box
       as="a"
