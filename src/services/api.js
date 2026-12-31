@@ -35,3 +35,6 @@ export const chooseTransfer = ({ orderId, token }) => post(orderPath(orderId, "t
 export const syncOrder = ({ orderId, token }) => post(orderPath(orderId, "sync"), { token });
 export const updateOrderStatus = (orderId, status) =>
   post(`/admin/orders/${encodeURIComponent(orderId)}/status`, { status });
+
+/* Acciones del panel: ver netlify/functions/admin-panel.mjs */
+export const panelAction = (action, data) => post(`/admin/panel/${action}`, data);

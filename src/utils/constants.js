@@ -4,6 +4,7 @@ export const SIZES = [
   { key: "ME", label: "M" },
   { key: "LA", label: "L" },
   { key: "XL", label: "XL" },
+  { key: "UN", label: "Único" }, // gorras, mochilas y otros accesorios
 ];
 
 // "LA" => "L". Si no está en la lista, devuelve la misma clave.
