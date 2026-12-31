@@ -23,10 +23,15 @@ Está en `netlify/functions` y la lógica de pedidos, en `netlify/lib/orders.mjs
 | `POST /api/orders/:id/sync` | Consulta el pago al volver de Mercado Pago |
 | `POST /api/mercadopago/webhook` | Recibe los avisos de pago |
 | `POST /api/admin/orders/:id/status` | Cambia el estado desde el panel y ajusta el stock |
+| `POST /api/admin/panel/:action` | Lo demás del panel: ventas del local y por mayor, stock, productos y clientes (`netlify/lib/admin.mjs`) |
 | `GET /api/health` | Dice si las credenciales cargadas en Netlify funcionan, sin mostrar valores |
 | `expire-reservations` | Cada 10 minutos libera las reservas vencidas. Solo corre en el sitio publicado |
 
 El stock se reserva 1 hora al confirmar los datos, 48 horas con transferencia y 96 horas con un pago pendiente.
+
+### Los dos stocks
+
+El local y la web comparten el stock que está en `products`. El de venta por mayor, con su precio, está en `wholesale` porque los productos se pueden leer sin iniciar sesión. `wholesale` y `customers` no tienen regla en Firestore: solo los lee y escribe el servidor.
 
 ### Variables en Netlify
 

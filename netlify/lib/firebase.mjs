@@ -3,7 +3,8 @@ import { initializeFirestore } from "firebase-admin/firestore";
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { ApiError } from "./http.mjs";
 
-const ADMIN_ROLES = ["admin", "Propietario"];
+export const OWNER_ROLE = "Propietario";
+const ADMIN_ROLES = ["admin", OWNER_ROLE];
 
 /* El código llega al navegador para saber qué corregir en Netlify, sin mostrar el valor */
 const configError = (code, detail) => {
@@ -33,6 +34,11 @@ export const readServiceAccount = (raw = process.env.FIREBASE_SERVICE_ACCOUNT) =
 let db;
 
 const getApp = () => getApps()[0] || initializeApp({ credential: cert(readServiceAccount()) });
+
+export const getProjectId = () =>
+  process.env.FIRESTORE_EMULATOR_HOST ? getApp().options.projectId : readServiceAccount().project_id;
+
+export const getServiceToken = async () => (await getApp().options.credential.getAccessToken()).access_token;
 
 export const getDb = () => {
   // REST arranca más rápido que gRPC en una función, pero el emulador no lo admite

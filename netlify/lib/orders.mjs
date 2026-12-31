@@ -8,7 +8,7 @@ import { getProductPrice } from "../../src/utils/products";
 import { getShippingCost } from "../../src/utils/shipping";
 import { ApiError } from "./http.mjs";
 import { toPayment } from "./mercadopago.mjs";
-import { addMovements, loadStock } from "./stock.mjs";
+import { addMovements, depotOf, loadStock } from "./stock.mjs";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -33,7 +33,7 @@ const orderInput = z.object({
   previous: z.object({ orderId: z.string().regex(/^[\w-]{1,100}$/), token: z.string().max(200) }).nullish(),
 });
 
-const shortId = (id) => `#${id.slice(0, 8).toUpperCase()}`;
+export const shortId = (id) => `#${id.slice(0, 8).toUpperCase()}`;
 const hash = (token) => createHash("sha256").update(token).digest();
 const orderRef = (db, id) => db.collection("orders").doc(id);
 /* Sin regla que la habilite, el navegador no puede leer ni escribir esta colección */
@@ -329,36 +329,56 @@ export const setOrderStatus = ({ db, orderId, status, now = Date.now() }) => db.
 
   const order = await readOrder(tx, db, orderId);
   if (!order) throw new ApiError(404, "ORDER_NOT_FOUND", "No encontramos el pedido");
-  if (order.status === status) return { status };
+  const paid = isPaidOrder({ status });
+  if (order.status === status) {
+    // Guardar el mismo estado da por resuelto un aviso de revisión
+    if (!order.reviewReason) return { status };
+    if (!paid) {
+      tx.update(orderRef(db, orderId), { reviewReason: null, updatedAt: FieldValue.serverTimestamp() });
+      return { status };
+    }
+  }
 
-  const changes = { status, updatedAt: FieldValue.serverTimestamp() };
+  const changes = {
+    status,
+    reviewReason: null,
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+  // La fecha de cobro ubica la venta en las estadísticas. Las órdenes viejas no la tienen y usan la de creación
+  if (paid && !order.paidAt && !isPaidOrder(order)) changes.paidAt = Timestamp.fromMillis(now);
+  if (!paid && status !== "cancelled") changes.paidAt = null;
 
   // Las órdenes anteriores a este backend nunca descontaron stock: solo cambia el estado
   if (order.managed) {
     const { stockStatus } = order;
     const holdsStock = stockStatus === "reserved" || stockStatus === "sold";
     const label = shortId(orderId);
+    const depot = depotOf(order);
 
     if (status === "cancelled") {
       if (holdsStock) {
-        const stock = await loadStock(tx, db, order.items);
+        const stock = await loadStock(tx, db, order.items, depot);
         stock.giveBack(order.items);
         stock.save();
       }
-      if (stockStatus === "sold") addMovements(tx, db, order.items, "in", `Cancelación ${label}`);
+      if (stockStatus === "sold") addMovements(tx, db, order.items, "in", `Cancelación ${label}`, depot);
       Object.assign(changes, { stockStatus: "released", cancelReason: "admin", reservedUntil: null });
     } else {
       if (!holdsStock) {
-        const stock = await loadStock(tx, db, order.items);
+        const stock = await loadStock(tx, db, order.items, depot);
         stock.take(order.items);
         stock.save();
       }
-      if (isPaidOrder({ status })) {
-        if (stockStatus !== "sold") addMovements(tx, db, order.items, "out", `Venta ${label}`);
-        Object.assign(changes, { stockStatus: "sold", reservedUntil: null, reviewReason: null });
+      if (paid) {
+        if (stockStatus !== "sold") addMovements(tx, db, order.items, "out", `Venta ${label}`, depot);
+        Object.assign(changes, { stockStatus: "sold", reservedUntil: null });
       } else {
-        if (stockStatus === "sold") addMovements(tx, db, order.items, "in", `Vuelve a pendiente ${label}`);
-        Object.assign(changes, { stockStatus: "reserved", reservedUntil: inFuture(now, RESERVATION.transfer) });
+        if (stockStatus === "sold") addMovements(tx, db, order.items, "in", `Vuelve a pendiente ${label}`, depot);
+        Object.assign(changes, {
+          stockStatus: "reserved",
+          // Una venta anotada en el panel no vence sola
+          reservedUntil: order.channel ? null : inFuture(now, RESERVATION.transfer),
+        });
       }
       changes.cancelReason = null;
     }

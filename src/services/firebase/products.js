@@ -1,9 +1,7 @@
 import {
-  collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, serverTimestamp,
+  collection, doc, getDocs, getDoc, query, where, orderBy, limit,
 } from "firebase/firestore";
 import { db } from "./config";
-import { buildInventoryPayload, normalizeVariantStock } from "../../utils/inventory";
 import { normalizeProduct } from "../../utils/products";
 
 const PRODUCTS_COL = "products";
@@ -63,44 +61,6 @@ export const getProductBySlug = async (slug) => {
 export const getProductById = async (id) => {
   const snap = await getDoc(doc(db, PRODUCTS_COL, id));
   return snap.exists() ? normalizeProduct({ id: snap.id, ...snap.data() }) : null;
-};
-
-export const createProduct = async (data) => {
-  const inventory = buildInventoryPayload({
-    variantStock: data.variantStock || {},
-    colors: data.colors || [],
-  });
-
-  return addDoc(collection(db, PRODUCTS_COL), {
-    ...data,
-    ...inventory,
-    active: true,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-};
-
-export const updateProduct = async (id, data) => {
-  const inventory = data.variantStock || data.colors || data.sizes
-    ? buildInventoryPayload({
-        variantStock: data.variantStock || normalizeVariantStock({}, data.sizes, data.colors),
-        colors: data.colors || [],
-      })
-    : null;
-
-  return updateDoc(doc(db, PRODUCTS_COL, id), {
-    ...data,
-    ...(inventory || {}),
-    updatedAt: serverTimestamp(),
-  });
-};
-
-export const deleteProduct = async (id) => {
-  return updateDoc(doc(db, PRODUCTS_COL, id), { active: false, updatedAt: serverTimestamp() });
-};
-
-export const hardDeleteProduct = async (id) => {
-  return deleteDoc(doc(db, PRODUCTS_COL, id));
 };
 
 export const getFeaturedProducts = () => getProducts({ featured: true, limit: 1 });
