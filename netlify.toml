@@ -8,3 +8,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Fotos de productos que Netlify puede achicar para la vista previa de los enlaces
+[images]
+  remote_images = ['https://firebasestorage\.googleapis\.com/v0/b/villanova-32129\.firebasestorage\.app/o/products%2F.*']

@@ -28,9 +28,8 @@ const Ficha = ({ product }) => {
   const barra = botonVisto === false && finVisto === false;
 
   useEffect(() => {
-    const antes = document.title;
     document.title = `${product.name} · Vilanova Surf & Skate`;
-    return () => { document.title = antes; };
+    return () => { document.title = "Vilanova · Surf & Skate"; };
   }, [product.name]);
 
   const compartir = async () => {
