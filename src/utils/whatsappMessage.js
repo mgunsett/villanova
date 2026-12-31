@@ -1,5 +1,5 @@
 export const buildWhatsAppMessage = (items, subtotal, customerName = "", shippingInfo = null, { orderId = "", discount = 0 } = {}) => {
-  let msg = `🏄 *Nuevo pedido VILLAANOVA*\n\n`;
+  let msg = `🏄 *Nuevo pedido VILANOVA*\n\n`;
   if (orderId) msg += `🧾 Orden #${orderId.slice(0, 8).toUpperCase()}\n`;
   if (customerName) msg += `👤 ${customerName}\n\n`;
   msg += `📦 *Detalle del pedido:*\n`;

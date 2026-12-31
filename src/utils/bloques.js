@@ -9,3 +9,6 @@ export const boton = {
 export const titulo = { as: "h2", fontFamily: "heading", fontWeight: 400, lineHeight: 0.94, letterSpacing: "0.01em" };
 
 export const foco = { boxShadow: "0 0 0 3px var(--chakra-colors-brand-sky)" };
+
+// Borde de campos y botones de cantidad.
+export const LINEA = "#C9D2DC";

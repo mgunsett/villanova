@@ -9,6 +9,9 @@ export const SIZES = [
 // "LA" => "L". Si no está en la lista, devuelve la misma clave.
 export const getSizeLabel = (key) => SIZES.find((s) => s.key === key)?.label || key;
 
+// "Talle L · Negro"
+export const getVariantLabel = ({ size, color }) => `Talle ${getSizeLabel(size)}${color ? ` · ${color}` : ""}`;
+
 export const ORDER_STATUS = {
   pending:          { label: "Pendiente",       color: "yellow" },
   approved:         { label: "Aprobado",        color: "green"  },
