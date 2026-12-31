@@ -3,12 +3,8 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEntrada } from "../../hooks/useEntrada";
 import { CATEGORIES } from "../../utils/categories";
-import accesorios from "../../assets/section_accesorios.jpg";
-import camperas from "../../assets/section_buzo.jpg";
-import pantalones from "../../assets/section_pants.jpg";
-import remeras from "../../assets/section_remeras.jpg";
+import { CATEGORY_PHOTOS } from "../../utils/categoryPhotos";
 
-const FOTOS = { remeras, pantalones, camperas, accesorios };
 // En las franjas de celular, el encuadre que deja ver la prenda.
 const ENCUADRE = { remeras: "50% 58%", pantalones: "50% 47%", camperas: "50% 32%", accesorios: "50% 38%" };
 
@@ -25,7 +21,7 @@ const CategoryBanner = () => {
         {CATEGORIES.map((cat) => (
           <Box key={cat.slug} data-entra>
             <Box as={Link} to={`/categoria/${cat.slug}`} role="group" display="block" position="relative" h={{ base: "150px", md: "420px", xl: "460px" }} borderRadius="lg" overflow="hidden" _focusVisible={{ outline: "3px solid", outlineColor: "brand.sky", outlineOffset: "3px" }}>
-              <Image src={FOTOS[cat.slug]} alt="" w="100%" h="100%" objectFit="cover" objectPosition={{ base: ENCUADRE[cat.slug], md: "50% 50%" }} loading="lazy" transition="transform .6s cubic-bezier(.23,1,.32,1)" sx={{ "@media (hover: hover) and (prefers-reduced-motion: no-preference)": { "[role=group]:hover &": { transform: "scale(1.05)" } } }} />
+              <Image src={CATEGORY_PHOTOS[cat.slug]} alt="" w="100%" h="100%" objectFit="cover" objectPosition={{ base: ENCUADRE[cat.slug], md: "50% 50%" }} loading="lazy" transition="transform .6s cubic-bezier(.23,1,.32,1)" sx={{ "@media (hover: hover) and (prefers-reduced-motion: no-preference)": { "[role=group]:hover &": { transform: "scale(1.05)" } } }} />
               <Box position="absolute" inset={0} bgGradient="linear(to-t, rgba(0,0,0,.8) 0%, transparent 55%)" />
               <Flex position="absolute" left={{ base: 4, md: 5 }} right={{ base: 3, md: 5 }} bottom={{ base: 3, md: 5 }} align="center" justify="space-between" color="white">
                 <Text as="h3" fontFamily="heading" fontWeight={400} fontSize={{ base: "32px", md: "38px" }} lineHeight={1} letterSpacing="0.02em">{cat.label}</Text>
