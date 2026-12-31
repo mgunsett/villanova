@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { Box, Flex, Grid, Image, Text, usePrefersReducedMotion } from "@chakra-ui/react";
-import { keyframes } from "@emotion/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Ola from "../ui/Ola";
 import local1 from "../../assets/local-1.webp";
 import local2 from "../../assets/local-2.webp";
 import local3 from "../../assets/local-3.webp";
@@ -26,17 +26,6 @@ const FOTOS = [
   { src: local2, alt: "Perchero de remeras y mostrador del local" },
   { src: local3, alt: "Perchero de buzos y camperas del local" },
 ];
-
-const pasar = keyframes`to { transform: translateX(-50%); }`;
-
-// Borde de agua, bajo y lento. Dos tramos iguales: al correr la mitad, el dibujo se repite sin cortes.
-const Ola = ({ color, alto, dur, fase = 0 }) => (
-  <Box aria-hidden position="absolute" left={0} right={0} bottom="-1px" h={alto} overflow="hidden" pointerEvents="none">
-    <Box as="svg" viewBox="0 0 2400 100" preserveAspectRatio="none" w={{ base: "400%", md: "200%" }} h="100%" display="block" color={color} animation={`${pasar} ${dur}s linear infinite`} sx={{ animationDelay: `-${fase}s`, "@media (prefers-reduced-motion: reduce)": { animation: "none" } }}>
-      <path fill="currentColor" d="M0 50C200 0 400 0 600 50S1000 100 1200 50C1400 0 1600 0 1800 50S2200 100 2400 50V101H0Z" />
-    </Box>
-  </Box>
-);
 
 // Posición de cada foto dentro de la composición. La grande va atrás y las chicas la pisan.
 const LUGARES = [

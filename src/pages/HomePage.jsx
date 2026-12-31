@@ -7,6 +7,8 @@ import AboutSection from "../components/home/AboutSection";
 import ProductGrid from "../components/products/ProductGrid";
 import TrustBanner from "../components/home/TrustBanner";
 import SocialSection from "../components/home/SocialSection";
+import FaqSection from "../components/home/FaqSection";
+import WholesaleBanner from "../components/home/WholesaleBanner";
 import ReviewsSection from "../components/home/ReviewsSection";
 import ProductModal from "../components/products/ProductModal";
 import { useProducts } from "../hooks/useProducts";
@@ -38,6 +40,8 @@ const HomePage = () => {
       <CategoryBanner />
       <AboutSection />
       <SocialSection />
+      <FaqSection />
+      <WholesaleBanner />
 
       {selectedProduct && (
         <ProductModal
