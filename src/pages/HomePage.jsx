@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { useDisclosure } from "@chakra-ui/react";
 import HeroCarousel from "../components/home/HeroCarousel";
 import FeaturedProduct from "../components/home/FeaturedProduct";
 import CategoryBanner from "../components/home/CategoryBanner";
@@ -10,18 +8,12 @@ import SocialSection from "../components/home/SocialSection";
 import FaqSection from "../components/home/FaqSection";
 import WholesaleBanner from "../components/home/WholesaleBanner";
 import ReviewsSection from "../components/home/ReviewsSection";
-import ProductModal from "../components/products/ProductModal";
+import { usePosicion } from "../hooks/usePosicion";
 import { useProducts } from "../hooks/useProducts";
 
 const HomePage = () => {
   const { products, loading } = useProducts({ limit: 8 });
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const { isOpen, onOpen, onClose } = useDisclosure();
-
-  const handleProductClick = (product) => {
-    setSelectedProduct(product);
-    onOpen();
-  };
+  usePosicion(!loading);
 
   return (
     <>
@@ -29,7 +21,6 @@ const HomePage = () => {
       <ProductGrid
         products={products}
         loading={loading}
-        onProductClick={handleProductClick}
         title="Más vendidos"
         subtitle="Lo más elegido"
         seguirMirando
@@ -42,14 +33,6 @@ const HomePage = () => {
       <SocialSection />
       <FaqSection />
       <WholesaleBanner />
-
-      {selectedProduct && (
-        <ProductModal
-          product={selectedProduct}
-          isOpen={isOpen}
-          onClose={() => { onClose(); setSelectedProduct(null); }}
-        />
-      )}
     </>
   );
 };

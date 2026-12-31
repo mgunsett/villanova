@@ -1,14 +1,13 @@
-import { useLayoutEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Box, Flex, Image, SimpleGrid, Spinner, Text } from "@chakra-ui/react";
 import CategoriaVacia from "../components/products/CategoriaVacia";
 import Filtros from "../components/products/Filtros";
 import OtrasCategorias from "../components/products/OtrasCategorias";
 import ProductCard from "../components/products/ProductCard";
-import ProductModal from "../components/products/ProductModal";
 import Ola from "../components/ui/Ola";
 import { useEntrada } from "../hooks/useEntrada";
 import { useListado } from "../hooks/useListado";
+import { usePosicion } from "../hooks/usePosicion";
 import { useProducts } from "../hooks/useProducts";
 import { CATEGORIES } from "../utils/categories";
 import { CATEGORY_PHOTOS } from "../utils/categoryPhotos";
@@ -21,12 +20,10 @@ const contar = (n) => (n === 1 ? "1 producto" : `${n} productos`);
 // Portada azul con la foto de la categoría, filtros y las tarjetas de productos.
 const Categoria = ({ cat }) => {
   const { products, loading, error } = useProducts({ category: cat.slug });
-  const [elegido, setElegido] = useState(null);
   const l = useListado(products);
   const ref = useEntrada(!loading && products.length > 0);
 
-  // Los enlaces a otras categorías están al final: la nueva tiene que abrir desde arriba.
-  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, []);
+  usePosicion(!loading);
 
   let contenido;
   if (loading) contenido = <Flex py={20} justify="center"><Spinner size="lg" color="brand.ocean" thickness="3px" /></Flex>;
@@ -36,7 +33,7 @@ const Categoria = ({ cat }) => {
     <Box maxW="1300px" mx="auto">
       <Filtros l={l} />
       <SimpleGrid columns={{ base: 2, md: 3, lg: 4 }} columnGap={{ base: 4, md: 6, lg: 8 }} rowGap={{ base: 7, md: 10 }}>
-        {l.lista.map((p) => <Box key={p.id} data-entra><ProductCard product={p} onClick={() => setElegido(p)} /></Box>)}
+        {l.lista.map((p) => <Box key={p.id} data-entra><ProductCard product={p} /></Box>)}
         <OtrasCategorias total={l.lista.length} cat={cat} />
       </SimpleGrid>
     </Box>
@@ -54,7 +51,6 @@ const Categoria = ({ cat }) => {
         <Ola color="brand.light" alto={{ base: "24px", md: "36px" }} dur={55} />
       </Box>
       <Box px={{ base: 4, md: 8 }} pt={{ base: 5, md: 8 }} pb={{ base: 14, md: 24 }}>{contenido}</Box>
-      {elegido && <ProductModal product={elegido} isOpen onClose={() => setElegido(null)} />}
     </Box>
   );
 };

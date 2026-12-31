@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getProducts, getRelatedProducts } from "../services/firebase/products";
+import { getProductById, getProducts, getRelatedProducts } from "../services/firebase/products";
 
 export const useProducts = (filters = {}) => {
   const [products, setProducts] = useState([]);
@@ -22,6 +22,21 @@ export const useProducts = (filters = {}) => {
   return { products, loading, error };
 };
 
+export const useProduct = (id) => {
+  const [estado, setEstado] = useState({ product: null, loading: true, error: null });
+
+  useEffect(() => {
+    getProductById(id)
+      .then((product) => setEstado({ product, loading: false, error: null }))
+      .catch((error) => {
+        console.error("[Vilanova] Error cargando el producto:", error);
+        setEstado({ product: null, loading: false, error });
+      });
+  }, [id]);
+
+  return estado;
+};
+
 export const useRelatedProducts = (category, excludeId) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading]   = useState(true);
@@ -31,6 +46,7 @@ export const useRelatedProducts = (category, excludeId) => {
     setLoading(true);
     getRelatedProducts(category, excludeId)
       .then(setProducts)
+      .catch((err) => console.error("[Vilanova] Error cargando recomendados:", err))
       .finally(() => setLoading(false));
   }, [category, excludeId]);
 

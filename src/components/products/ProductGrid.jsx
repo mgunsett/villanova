@@ -21,7 +21,7 @@ const SeguirMirando = ({ total }) => {
   );
 };
 
-const ProductGrid = ({ products = [], loading, onProductClick, title, subtitle, seguirMirando = false }) => {
+const ProductGrid = ({ products = [], loading, title, subtitle, seguirMirando = false }) => {
   const ref = useEntrada(!loading && products.length > 0);
   if (loading) return <Flex py={20} justify="center"><Spinner size="lg" color="brand.ocean" thickness="3px" /></Flex>;
   return (
@@ -32,7 +32,7 @@ const ProductGrid = ({ products = [], loading, onProductClick, title, subtitle, 
           {subtitle && <Text mt={1} fontSize={{ base: "16px", md: "18px" }} fontWeight={500} color="brand.ocean">{subtitle}</Text>}
         </Box>}
         <SimpleGrid columns={{ base: 2, md: 3, lg: 4 }} columnGap={{ base: 4, md: 6, lg: 8 }} rowGap={{ base: 6, md: 8 }}>
-          {products.map((p) => <Box key={p.id} data-entra><ProductCard product={p} onClick={() => onProductClick(p)} /></Box>)}
+          {products.map((p) => <Box key={p.id} data-entra><ProductCard product={p} /></Box>)}
           {seguirMirando && products.length > 0 && <SeguirMirando total={products.length} />}
         </SimpleGrid>
         {products.length === 0 && <Text py={20} textAlign="center" fontFamily="heading" fontSize="2xl" color="brand.muted">No hay productos disponibles</Text>}
