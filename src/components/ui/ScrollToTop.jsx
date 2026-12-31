@@ -4,8 +4,8 @@ import { ArrowUp } from "lucide-react";
 import { useLocation } from "react-router-dom";
 
 const ScrollToTop = () => {
-  // En celular, la página de producto usa ese lugar para la barra de compra.
-  const enProducto = useLocation().pathname.startsWith("/producto/");
+  // En celular, el producto y el carrito usan ese lugar para la barra de compra.
+  const enProducto = /^\/(producto|carrito)/.test(useLocation().pathname);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

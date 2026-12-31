@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
-import { Box, Button, Text, Spinner, VStack } from "@chakra-ui/react";
+import { Box, Flex, Spinner, Text } from "@chakra-ui/react";
 import { initMercadoPago, Wallet } from "@mercadopago/sdk-react";
 import { createCheckout } from "../../services/api";
+import { Principal } from "../ui/Botones";
 
 const MP_PUBLIC_KEY = import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY;
 
 let mpInitialized = false;
 
-const MercadoPagoButton = ({ orderData, disabled }) => {
+const MercadoPagoButton = ({ orderData }) => {
   const [checkout, setCheckout] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -21,7 +22,7 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
   }, []);
 
   useEffect(() => {
-    if (!orderData || disabled) return;
+    if (!orderData) return;
 
     let cancelled = false;
 
@@ -41,52 +42,28 @@ const MercadoPagoButton = ({ orderData, disabled }) => {
 
     loadCheckout();
     return () => { cancelled = true; };
-  }, [orderData, disabled, attempt]);
+  }, [orderData, attempt]);
 
   if (!MP_PUBLIC_KEY) return null;
 
+  // El recuadro es blanco porque Mercado Pago agrega su propio texto debajo del botón
   return (
-    <Box
-      bg="brand.white"
-      borderRadius="lg"
-      border="0.5px solid rgba(160,120,90,0.15)"
-      p={5}
-    >
-      <VStack spacing={3} align="stretch">
-        <Text fontFamily="body" fontSize="sm" fontWeight={500} color="brand.dark">
-          💳 Pagar con MercadoPago
-        </Text>
-        <Text fontFamily="body" fontSize="xs" color="brand.muted">
-          Tarjeta de crédito, débito o dinero en cuenta
-        </Text>
-
-        {loading && (
-          <Box textAlign="center" py={4}>
-            <Spinner size="sm" color="brand.ocean" />
-          </Box>
-        )}
-
-        {error && (
-          <Text fontFamily="body" fontSize="xs" color="brand.error">
-            {error}
-          </Text>
-        )}
-
-        {error && (
-          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-            Reintentar
-          </Button>
-        )}
-
-        {checkout && (
-          <Box id="wallet_container">
-            <Wallet
-              initialization={{ orderId: checkout.mpOrderId, clientToken: checkout.clientToken, redirectMode: "self" }}
-              customization={{ visual: { buttonBackground: "black", borderRadius: "8px" } }}
-            />
-          </Box>
-        )}
-      </VStack>
+    <Box bg="white" color="brand.dark" borderRadius="lg" p={3} minH="80px" aria-busy={loading}>
+      {loading && <Flex align="center" justify="center" gap={3} minH="56px" fontSize="16px"><Spinner size="sm" color="brand.ocean" />Preparando el pago</Flex>}
+      {error && (
+        <Box role="alert">
+          <Text fontSize="16px" fontWeight={600} color="#B42318" mb={3}>{error}</Text>
+          <Principal h="50px" onClick={() => setAttempt((n) => n + 1)}>Probar de nuevo</Principal>
+        </Box>
+      )}
+      {checkout && (
+        <Box id="wallet_container">
+          <Wallet
+            initialization={{ orderId: checkout.mpOrderId, clientToken: checkout.clientToken, redirectMode: "self" }}
+            customization={{ visual: { buttonBackground: "black", borderRadius: "8px" } }}
+          />
+        </Box>
+      )}
     </Box>
   );
 };
