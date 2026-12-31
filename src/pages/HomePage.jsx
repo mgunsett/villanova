@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import HeroCarousel from "../components/home/HeroCarousel";
 import FeaturedProduct from "../components/home/FeaturedProduct";
 import CategoryBanner from "../components/home/CategoryBanner";
@@ -10,10 +11,12 @@ import WholesaleBanner from "../components/home/WholesaleBanner";
 import ReviewsSection from "../components/home/ReviewsSection";
 import { usePosicion } from "../hooks/usePosicion";
 import { useProducts } from "../hooks/useProducts";
+import { cerrarCarga } from "../utils/carga";
 
 const HomePage = () => {
   const { products, loading } = useProducts({ limit: 8 });
   usePosicion(!loading);
+  useEffect(() => { cerrarCarga(); }, []);
 
   return (
     <>
