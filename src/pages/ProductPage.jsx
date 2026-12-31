@@ -73,7 +73,7 @@ const Ficha = ({ product }) => {
       <Recomendados product={product} cat={cat} />
       <Box ref={fin} aria-hidden h="1px" mt="-1px" />
       {/* En celular, al pasar el botón de compra, queda una barra corta para volver a elegir. */}
-      <Flex display={{ base: "flex", lg: "none" }} position="fixed" left={0} right={0} bottom={0} zIndex={998} align="center" justify="space-between" gap={3} pl={4} pr="88px" py={3} minH="90px" bg="white" boxShadow="0 -6px 24px rgba(13,71,161,.16)" transform={barra ? "none" : "translateY(110%)"} visibility={barra ? "visible" : "hidden"} transition="transform .25s cubic-bezier(.23,1,.32,1), visibility .25s">
+      <Flex display={{ base: "flex", lg: "none" }} position="fixed" left={0} right={0} bottom={0} zIndex={998} align="center" justify="space-between" gap={3} pl={4} pr={{ base: "88px", md: "216px" }} py={3} minH="90px" bg="white" boxShadow="0 -6px 24px rgba(13,71,161,.16)" transform={barra ? "none" : "translateY(110%)"} visibility={barra ? "visible" : "hidden"} transition="transform .25s cubic-bezier(.23,1,.32,1), visibility .25s">
         <Box minW={0}><Text fontSize="15px" isTruncated>{product.name}</Text><Text fontSize="19px" fontWeight={700}>{formatPrice(product.salePrice || product.price)}</Text></Box>
         <Button flexShrink={0} h="50px" px={5} bg="brand.ocean" color="white" fontSize="16px" fontWeight={700} letterSpacing="normal" textTransform="none" borderRadius="md" isDisabled={c.agotado} _hover={{ bg: "brand.deep" }} onClick={agregar}>Agregar</Button>
       </Flex>
