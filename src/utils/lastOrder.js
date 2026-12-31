@@ -2,7 +2,7 @@ import { applyVariantEdits, buildInventoryPayload, DEFAULT_COLOR_KEY } from "./i
 
 const KEY = "vilanova:last-order";
 
-/* Último pedido de este navegador: { orderId, token, items, reservedUntil } */
+/* Último pedido de este navegador: { orderId, token, items, reservedUntil, totals, shippingMethod } */
 export const getLastOrder = () => {
   try {
     const order = JSON.parse(localStorage.getItem(KEY));
@@ -12,13 +12,20 @@ export const getLastOrder = () => {
   }
 };
 
-export const saveLastOrder = ({ orderId, token, items, reservedUntil }) => {
+export const saveLastOrder = ({ orderId, token, items, reservedUntil, totals, shippingMethod }) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ orderId, token, items, reservedUntil }));
+    localStorage.setItem(KEY, JSON.stringify({ orderId, token, items, reservedUntil, totals, shippingMethod }));
   } catch {
     // Sin almacenamiento, el pedido sigue; solo no se puede consultar al volver del pago
   }
 };
+
+/* Productos del pedido con la misma forma que los del carrito */
+export const getOrderLines = (order) => order.items.map((i) => ({
+  ...i,
+  key: `${i.productId}-${i.size}-${i.color}`,
+  product: { id: i.productId, name: i.name, price: i.price, images: i.image ? [i.image] : [] },
+}));
 
 /* El pedido ya se compró: sus unidades dejan de contar como disponibles para este cliente */
 export const settleLastOrder = () => {
