@@ -30,8 +30,8 @@ const HomePage = () => {
       />
       <TrustBanner />
       <FeaturedProduct />
-      <ReviewsSection />
       <CategoryBanner />
+      <ReviewsSection />
       <AboutSection />
       <SocialSection />
       <FaqSection />
